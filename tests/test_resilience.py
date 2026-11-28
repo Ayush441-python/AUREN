@@ -250,3 +250,11 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_warm_cache_preserves_requested_column_order():
+    from engine.data import load_prices
+    first = load_prices(["AAPL", "MSFT", "NVDA"])
+    second = load_prices(["NVDA", "MSFT", "AAPL"])
+    cols = [c for c in ["NVDA", "MSFT", "AAPL"] if c in second.columns]
+    assert second.columns.tolist() == cols

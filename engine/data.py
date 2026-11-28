@@ -109,7 +109,8 @@ def _load(field: str, tickers: list[str], period: str,
     with _lock:
         hit = _memo.get(key)
         if hit and now - hit[0] < TTL_SECONDS:
-            return hit[1].copy()
+            cached_df = hit[1]
+            return cached_df[[t for t in tickers if t in cached_df.columns]].copy()
 
     df = _download(field, tickers, period)
     if df is None:
