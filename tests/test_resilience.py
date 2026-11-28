@@ -250,3 +250,16 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_normalized_weights_reusability():
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+    c = TestClient(app)
+    req = {"weights": {"AAPL": 0.99996, "GLD": 0.00004}}
+    resp = c.post("/risk", json=req)
+    assert resp.status_code == 200
+    norm_w = resp.json()["normalized_weights"]
+    resp2 = c.post("/risk", json={"weights": norm_w})
+    assert resp2.status_code == 200
+    assert resp.json()["score"] == resp2.json()["score"]
