@@ -9,6 +9,8 @@ RULE_TABLE = [
 
 
 def risk_score(conc: dict, vol: float, mdd: float, pairs: list, sector_max: float):
+    if not (vol == vol and mdd == mdd):
+        return 0, "Unknown", [(0, "Insufficient price history to assess volatility/drawdown")]
     rules = [
         (conc["top_weight"] > 0.30, 20,
          f"Largest holding is {conc['top_weight']:.0%} (over 30%)"),
