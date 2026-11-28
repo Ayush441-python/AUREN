@@ -1,3 +1,5 @@
+from math import sqrt
+from statistics import NormalDist
 import numpy as np
 import pandas as pd
 from engine.universe import GROUPS
@@ -42,3 +44,12 @@ def high_pairs(corr: pd.DataFrame, threshold: float = 0.7) -> list[tuple]:
     return [(a, b, round(float(corr.loc[a, b]), 2))
             for i, a in enumerate(cols) for b in cols[i + 1:]
             if corr.loc[a, b] > threshold]
+def parametric_var_95(pr: pd.Series) -> dict[str, float]:
+    """95% loss quantiles for additive, independent Gaussian session returns."""
+    daily_mean = float(pr.mean())
+    daily_std = float(pr.std())
+    z = NormalDist().inv_cdf(0.95)
+    return {
+        str(days): z * daily_std * sqrt(days) - daily_mean * days
+        for days in (1, 10, 21)
+    }

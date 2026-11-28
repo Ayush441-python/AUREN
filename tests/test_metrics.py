@@ -73,3 +73,14 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_parametric_var_scales_mean_and_volatility_differently():
+    import pytest
+    from engine.metrics import parametric_var_95
+    returns = pd.Series([0.01, 0.03])
+    assert parametric_var_95(returns) == pytest.approx({
+        "1": 0.003261743,
+        "10": -0.126439910,
+        "21": -0.313401302,
+    }, abs=1e-6)
