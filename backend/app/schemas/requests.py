@@ -1,7 +1,7 @@
 from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
 
-PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
+PERIOD_PATTERN = r"^([1-9]\d?(mo|y)|ytd|max)$"
 
 
 class PortfolioRequest(BaseModel):
