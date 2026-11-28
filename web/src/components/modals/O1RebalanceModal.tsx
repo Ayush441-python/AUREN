@@ -31,6 +31,16 @@ interface O1TradeLeg {
   o1_terminal_url: string;
 }
 
+interface O1UnroutableLeg {
+  ticker: string;
+  action: "BUY" | "SELL";
+  current_weight: number;
+  target_weight: number;
+  delta_weight: number;
+  trade_usd: number;
+  reason: "cash_leg" | "no_base_contract";
+}
+
 interface O1RebalanceResponse {
   network_id: number;
   portfolio_value: number;
@@ -55,6 +65,8 @@ interface O1RebalanceResponse {
   score_reduction: number;
   target_weights: Record<string, number>;
   trades: O1TradeLeg[];
+  unroutable?: O1UnroutableLeg[];
+  plan_complete?: boolean;
   o1_order_bundle: Record<string, unknown>;
 }
 
@@ -257,10 +269,48 @@ export function O1RebalanceModal({
               </div>
             </div>
 
+            {/* Legs deliberately not routed */}
+            {(plan.unroutable ?? []).length > 0 && (
+              <div className="space-y-2 rounded-xl border border-gold/40 bg-gold/5 p-3.5">
+                <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider text-gold">
+                  Not routed ({plan.plan_complete === false ? "plan incomplete" : "no action needed"})
+                </span>
+                <div className="space-y-1.5">
+                  {(plan.unroutable ?? []).map((u) => (
+                    <div
+                      key={`${u.ticker}-${u.reason}`}
+                      className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.65rem]"
+                    >
+                      <span className="text-primary">
+                        {u.action} {u.ticker}{" "}
+                        <span className="text-muted">
+                          {formatPercent(u.current_weight, 1)} <ArrowRight className="inline h-3 w-3" />{" "}
+                          {formatPercent(u.target_weight, 1)}
+                        </span>
+                      </span>
+                      <span className="text-muted">
+                        {u.reason === "cash_leg"
+                          ? `$${u.trade_usd.toLocaleString()} cash move, not a swap`
+                          : `no Base contract for ${u.ticker}; no order was emitted`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {plan.plan_complete === false && (
+                  <p className="font-mono text-[0.62rem] text-muted">
+                    Some target weights could not be routed, so this plan is partial. Apply the
+                    portfolio only if you intend to trade the legs listed above.
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Action Footer */}
             <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
               <span className="font-mono text-[0.65rem] text-muted">
-                POST https://api.o1.exchange/api/v2/order payload ready
+                {plan.plan_complete === false
+                  ? "Partial plan: POST https://api.o1.exchange/api/v2/order payload covers routed legs only"
+                  : "POST https://api.o1.exchange/api/v2/order payload ready"}
               </span>
               {onApplyPortfolio && (
                 <Button variant="primary" onClick={handleApply} className="text-xs">
