@@ -250,3 +250,11 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_empty_csv_cache_handled_gracefully(tmp_path):
+    from engine.data import _cached
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text("")
+    df = _cached(empty_csv, ["AAPL", "MSFT"])
+    assert df.empty
