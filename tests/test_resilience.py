@@ -250,3 +250,13 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_env_precedence_cwd_over_root(tmp_path, monkeypatch):
+    import os
+    import engine.env as e_env
+    cwd_env = tmp_path / ".env"
+    cwd_env.write_text("TEST_PRECEDENCE_KEY=cwd_value\n")
+    monkeypatch.chdir(tmp_path)
+    e_env.load_env()
+    assert os.environ.get("TEST_PRECEDENCE_KEY") == "cwd_value"
