@@ -107,3 +107,9 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_zero_padded_period_rejected():
+    for p in ["0y", "00y", "01y", "0mo", "02mo"]:
+        resp = client.post("/risk", json={"weights": {"AAPL": 1.0}, "period": p})
+        assert resp.status_code == 422
