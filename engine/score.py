@@ -9,6 +9,19 @@ RULE_TABLE = [
 
 
 def risk_score(conc: dict, vol: float, mdd: float, pairs: list, sector_max: float):
+    def _is_high(p):
+        if isinstance(p, (tuple, list)):
+            if len(p) >= 3:
+                return float(p[-1]) > 0.7
+            if len(p) == 1:
+                return float(p[0]) > 0.7
+            return True
+        try:
+            return float(p) > 0.7
+        except (ValueError, TypeError):
+            return True
+
+    strong_pairs = [p for p in pairs if _is_high(p)]
     rules = [
         (conc["top_weight"] > 0.30, 20,
          f"Largest holding is {conc['top_weight']:.0%} (over 30%)"),
@@ -18,8 +31,8 @@ def risk_score(conc: dict, vol: float, mdd: float, pairs: list, sector_max: floa
          f"Volatility is {vol:.0%} a year (over 30%)"),
         (mdd < -0.30, 15,
          f"Worst past fall was {mdd:.0%} (deeper than -30%)"),
-        (len(pairs) >= 2, 15,
-         f"{len(pairs)} pairs of assets move closely together"),
+        (len(strong_pairs) >= 2, 15,
+         f"{len(strong_pairs)} pairs of assets move closely together"),
         (sector_max > 0.50, 15,
          f"{sector_max:.0%} sits in one sector"),
     ]
