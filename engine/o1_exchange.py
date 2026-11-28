@@ -186,7 +186,14 @@ def build_o1_rebalance_plan(
     portfolio_value: float = 100000.0,
     builder_code: str = "bc_auren",
 ) -> Dict[str, Any]:
-    """Build deterministic Risk-to-Rebalance trade legs, o1 Alpha rank lookup, and o1 Trading API (/api/v2/order) payload."""
+    """Build deterministic Risk-to-Rebalance trade legs, o1 Alpha rank lookup, and o1 Trading API (/api/v2/order) payload.
+
+    Only legs with a verified Base contract become orders: a ticker that is in the risk
+    universe but has no contract in the bundled registry is returned under ``unroutable``
+    instead of being sent to the WETH fallback, and a USDC change is reported as a cash leg
+    rather than as a USDC-for-USDC swap. ``plan_complete`` is False when any asset leg was
+    skipped, so a caller never treats a partial plan as an executable one.
+    """
     before_w: Dict[str, float] = before_risk.get("normalized_weights", {})
     after_w: Dict[str, float] = after_risk.get("normalized_weights", {})
     ticker_catalog = _build_ticker_catalog()
@@ -198,6 +205,7 @@ def build_o1_rebalance_plan(
     all_tickers = sorted(set(before_w.keys()) | set(after_w.keys()))
     trades: List[Dict[str, Any]] = []
     orders: List[Dict[str, Any]] = []
+    unroutable: List[Dict[str, Any]] = []
 
     erc8021_suffix = encode_erc8021_suffix(builder_code)
 
@@ -211,13 +219,42 @@ def build_o1_rebalance_plan(
         action = "BUY" if delta > 0 else "SELL"
         usd_amount = round(abs(delta) * portfolio_value, 2)
         meta = ticker_catalog.get(tk)
-        contract_addr = (
-            meta["contract_address"]
-            if meta
-            else "0x4200000000000000000000000000000000000006"
-        )
-        symbol = meta["symbol"] if meta else tk
-        decimals = meta["decimals"] if meta else 18
+
+        # A stablecoin move is a cash transfer, not a swap: USDC in and USDC out is the
+        # same token, so it must never be emitted as an o1 order.
+        if tk == "USDC" or (meta and meta["contract_address"] == USDC_BASE_ADDRESS):
+            unroutable.append(
+                {
+                    "ticker": tk,
+                    "action": action,
+                    "current_weight": round(w_old, 4),
+                    "target_weight": round(w_new, 4),
+                    "delta_weight": delta,
+                    "trade_usd": usd_amount,
+                    "reason": "cash_leg",
+                }
+            )
+            continue
+
+        # Without a verified contract there is no order that would buy this asset, and the
+        # WETH fallback would silently move ETH instead. Report it rather than emit it.
+        if not meta:
+            unroutable.append(
+                {
+                    "ticker": tk,
+                    "action": action,
+                    "current_weight": round(w_old, 4),
+                    "target_weight": round(w_new, 4),
+                    "delta_weight": delta,
+                    "trade_usd": usd_amount,
+                    "reason": "no_base_contract",
+                }
+            )
+            continue
+
+        contract_addr = meta["contract_address"]
+        symbol = meta["symbol"]
+        decimals = meta["decimals"]
         alpha_rank = alpha_rank_by_addr.get(contract_addr.lower())
 
         token_in = USDC_BASE_ADDRESS if action == "BUY" else contract_addr
@@ -295,6 +332,10 @@ def build_o1_rebalance_plan(
         "score_reduction": max(0, int(before_risk["score"]) - int(after_risk["score"])),
         "target_weights": after_w,
         "trades": trades,
+        "unroutable": unroutable,
+        # False when a leg could not be turned into an order, so a caller never mistakes a
+        # partial plan for a complete one. Cash legs do not make a plan incomplete.
+        "plan_complete": not any(u["reason"] != "cash_leg" for u in unroutable),
         "o1_order_bundle": {
             "baseUrl": "https://api.o1.exchange",
             "orderEndpoint": O1_TRADING_ORDER_URL,
