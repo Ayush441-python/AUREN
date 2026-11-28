@@ -73,3 +73,11 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_risk_score_checks_correlation_values():
+    conc = {"top_weight": 0.10, "effective_assets": 10}
+    low_pairs = [(0.0,), (0.0,)]
+    score, level, hits = risk_score(conc, vol=0.31, mdd=-0.05, pairs=low_pairs, sector_max=0.10)
+    assert score == 20
+    assert level == "Low"
