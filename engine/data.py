@@ -56,7 +56,7 @@ _SYNTHETIC_PROXIES: dict[str, tuple[str, float, float]] = {
 def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
     try:
         cached = pd.read_csv(path, index_col=0, parse_dates=True)
-    except FileNotFoundError:
+    except (FileNotFoundError, pd.errors.EmptyDataError):
         return pd.DataFrame()
 
     is_vol = path == VOL_CACHE
