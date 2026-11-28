@@ -73,3 +73,11 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_risk_score_nan_vol_or_mdd_returns_unknown():
+    conc = {"top_weight": 0.50, "effective_assets": 2}
+    score, level, hits = risk_score(conc, float("nan"), -0.10, [], 0.50)
+    assert level == "Unknown"
+    score2, level2, hits2 = risk_score(conc, 0.20, float("nan"), [], 0.50)
+    assert level2 == "Unknown"
