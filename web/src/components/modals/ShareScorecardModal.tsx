@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { RiskAnalysis } from "@/lib/types";
 import { formatNumber, formatPercent, formatSignedPercent } from "@/lib/format";
+import { chartSeries, formatReturnPct } from "@/lib/scorecardReturn";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -162,16 +163,29 @@ export function ShareScorecardModal({
     [data.normalized_weights]
   );
 
-  const portfolioSeries = useMemo(() => {
-    const s = data.price_series?.["Portfolio"] || [];
-    return s.length > 2 ? s : [100, 104, 102, 109, 115, 112, 121, 128];
-  }, [data.price_series]);
+  const rawPortfolioSeries = useMemo(
+    () => data.price_series?.["Portfolio"] ?? [],
+    [data.price_series]
+  );
 
-  const totalReturnPct = useMemo(() => {
-    const first = portfolioSeries[0] || 100;
-    const last = portfolioSeries[portfolioSeries.length - 1] || 100;
-    return (((last - first) / first) * 100).toFixed(1);
-  }, [portfolioSeries]);
+  // Derive the number from the real series, never from the sample sparkline:
+  // a 100% loss is -100.0%, and an empty history is unavailable rather than
+  // the +28.0% implied by the drawing fallback.
+  const portfolioSeries = useMemo(
+    () => chartSeries(rawPortfolioSeries),
+    [rawPortfolioSeries]
+  );
+  const totalReturnPct = useMemo(
+    () => formatReturnPct(rawPortfolioSeries),
+    [rawPortfolioSeries]
+  );
+  const totalReturnLabel = useMemo(
+    () =>
+      totalReturnPct === null
+        ? "n/a"
+        : `${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`,
+    [totalReturnPct]
+  );
 
   const shareText = useMemo(() => {
     const tagLine = customHandle.trim()
@@ -195,7 +209,7 @@ export function ShareScorecardModal({
       return [
         `⚡ My Base RWA & Crypto portfolio just earned the "${archetype.title}" badge on AUREN with a ${data.score}/100 Risk Score.`,
         "",
-        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`,
+        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${totalReturnLabel}`,
         "",
         `Can your portfolio beat my risk-adjusted profile on @base? #StocksMaxxing`,
       ].join("\n");
@@ -223,7 +237,7 @@ export function ShareScorecardModal({
     topWeight,
     volatility,
     maxDrawdown,
-    totalReturnPct,
+    totalReturnLabel,
     sortedWeights,
   ]);
 
@@ -357,32 +371,39 @@ export function ShareScorecardModal({
       80,
       254
     );
-    ctx.fillStyle = Number(totalReturnPct) >= 0 ? "#36A879" : "#EF4444";
+    ctx.fillStyle =
+      totalReturnPct === null
+        ? "#9299A3"
+        : Number(totalReturnPct) >= 0
+          ? "#36A879"
+          : "#EF4444";
     ctx.font = "bold 14px monospace";
-    ctx.fillText(
-      `${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}% CUMULATIVE`,
-      570,
-      254
-    );
+    ctx.fillText(`${totalReturnLabel} CUMULATIVE`, 570, 254);
 
-    // Draw actual portfolio price series curve
-    const minP = Math.min(...portfolioSeries);
-    const maxP = Math.max(...portfolioSeries);
-    const plotX = 80,
-      plotY = 270,
-      plotW = 680,
-      plotH = 92;
+    // Draw the real portfolio price series; never imply history that is absent.
+    if (totalReturnPct !== null) {
+      const minP = Math.min(...portfolioSeries);
+      const maxP = Math.max(...portfolioSeries);
+      const plotX = 80,
+        plotY = 270,
+        plotW = 680,
+        plotH = 92;
 
-    ctx.beginPath();
-    portfolioSeries.forEach((v, idx) => {
-      const px = plotX + (idx / (portfolioSeries.length - 1)) * plotW;
-      const py = plotY + plotH - ((v - minP) / (maxP - minP || 1)) * plotH;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
+      ctx.beginPath();
+      portfolioSeries.forEach((v, idx) => {
+        const px = plotX + (idx / (portfolioSeries.length - 1)) * plotW;
+        const py = plotY + plotH - ((v - minP) / (maxP - minP || 1)) * plotH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#9299A3";
+      ctx.font = "14px sans-serif";
+      ctx.fillText("Performance history unavailable", 80, 316);
+    }
 
     // 5. Right Side: Circular Dial Risk Score Gauge
     const levelColor =
@@ -664,8 +685,7 @@ export function ShareScorecardModal({
                   color: theme.accent,
                 }}
               >
-                {data.level} Risk · {Number(totalReturnPct) >= 0 ? "+" : ""}
-                {totalReturnPct}% 2Y
+                {data.level} Risk · {totalReturnLabel} 2Y
               </span>
             </div>
           </div>
