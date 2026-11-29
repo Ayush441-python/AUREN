@@ -327,14 +327,37 @@ def holdings_to_portfolio(
 ERC8021_MARKER = "80218021802180218021802180218021"
 
 
+BUILDER_CODE_MAX_BYTES = 255
+
+
+def validate_builder_code(builder_code: str) -> str:
+    """Return the trimmed Builder Code, or raise ValueError explaining why it cannot be encoded.
+
+    ERC-8021 Schema 0 stores the code as ASCII bytes behind a one-byte length prefix,
+    so the encoder accepts only ASCII and at most 255 bytes.  Callers validate with
+    this function instead of discovering the limit as an exception mid-request.
+    """
+    clean_code = builder_code.strip()
+    try:
+        code_bytes = clean_code.encode("ascii")
+    except UnicodeEncodeError as exc:
+        raise ValueError(
+            "builder_code must be ASCII; it is stored as ASCII bytes in the ERC-8021 suffix"
+        ) from exc
+    if len(code_bytes) > BUILDER_CODE_MAX_BYTES:
+        raise ValueError(
+            f"builder_code is {len(code_bytes)} bytes; the ERC-8021 suffix allows at most "
+            f"{BUILDER_CODE_MAX_BYTES}"
+        )
+    return clean_code
+
+
 def encode_erc8021_suffix(builder_code: str) -> str:
     """Encode Base Builder Code(s) into standard ERC-8021 Schema 0 calldata suffix hex (without 0x)."""
-    clean_code = builder_code.strip()
+    clean_code = validate_builder_code(builder_code)
     if not clean_code:
         return ""
     code_bytes = clean_code.encode("ascii")
-    if len(code_bytes) > 255:
-        raise ValueError("Builder code exceeds 255 bytes")
     return f"{code_bytes.hex()}{len(code_bytes):02x}00{ERC8021_MARKER}"
 
 
