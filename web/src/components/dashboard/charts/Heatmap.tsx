@@ -59,12 +59,13 @@ export function Heatmap({ matrix }: HeatmapProps) {
   const columns = matrix.columns;
   const [selected, setSelected] = useState<Selection | null>(() => {
     if (!columns.length) return null;
-    const value = matrix.data[0]?.[1] ?? 0;
+    const colIdx = columns.length > 1 ? 1 : 0;
+    const value = matrix.data[0]?.[colIdx] ?? (colIdx === 0 ? 1 : 0);
     return {
       row: columns[0],
-      column: columns[1] ?? columns[0],
+      column: columns[colIdx],
       value,
-      high: value > highThreshold,
+      high: columns.length > 1 && value > highThreshold,
     };
   });
 
