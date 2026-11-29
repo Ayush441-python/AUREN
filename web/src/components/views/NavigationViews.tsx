@@ -125,9 +125,9 @@ export function RiskMetricsView({ data, portfolioName }: NavViewProps) {
               </tr>
               <tr>
                 <td className="py-3 font-medium text-[#F4F2ED]">Conditional VaR (CVaR 95%)</td>
-                <td className="py-3 text-[#D46B6B]">{formatPercent(data.volatility * 0.138)}</td>
-                <td className="py-3 text-[#D46B6B]">{formatPercent(data.volatility * 0.437)}</td>
-                <td className="py-3 text-[#D46B6B]">{formatPercent(data.volatility * 0.633)}</td>
+                <td className="py-3 text-[#D46B6B]">{formatPercent(data.volatility * 0.130)}</td>
+                <td className="py-3 text-[#D46B6B]">{formatPercent(data.volatility * 0.411)}</td>
+                <td className="py-3 text-[#D46B6B]">{formatPercent(data.volatility * 0.595)}</td>
                 <td className="py-3 text-[#9299A3]">Expected Shortfall (Tail)</td>
               </tr>
               <tr>
