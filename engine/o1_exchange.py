@@ -148,23 +148,27 @@ def compute_optimal_rebalance_weights(current_weights: Dict[str, float]) -> Dict
 
     # Cap every single asset at 0.24 (24%) and redistribute excess to underweight/diversifier assets
     max_cap = 0.24
-    for _ in range(6):
+    for _ in range(10):
         excess = 0.0
-        underweight_keys = []
         for k, w in target.items():
             if w > max_cap:
                 excess += w - max_cap
                 target[k] = max_cap
-            else:
-                underweight_keys.append(k)
-        if excess <= 1e-6 or not underweight_keys:
+        if excess <= 1e-6:
             break
-        # Distribute excess favoring defensive/uncorrelated anchors (USDC, GLD) first
-        defensive = [k for k in underweight_keys if k in {"USDC", "GLD"}]
-        recipients = defensive if defensive else underweight_keys
-        add_each = excess / len(recipients)
-        for k in recipients:
-            target[k] = min(max_cap, target[k] + add_each)
+        while excess > 1e-6:
+            underweight_defensive = [k for k in target if k in {"USDC", "GLD"} and target[k] < max_cap - 1e-6]
+            recipients = underweight_defensive if underweight_defensive else [k for k in target if target[k] < max_cap - 1e-6]
+            if not recipients:
+                break
+            add_each = excess / len(recipients)
+            min_space = min(max_cap - target[k] for k in recipients)
+            step_add = min(add_each, min_space)
+            for k in recipients:
+                target[k] += step_add
+                excess -= step_add
+            if step_add <= 1e-7:
+                break
 
     # Guarantee a minimum 15% defensive anchor (USDC) if volatility/concentration was high
     if "USDC" not in target or target.get("USDC", 0.0) < 0.14:

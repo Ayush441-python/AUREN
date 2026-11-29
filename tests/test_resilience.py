@@ -250,3 +250,20 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_rebalance_excess_weight_redistribution_maintains_effective_assets():
+    from engine.o1_exchange import compute_optimal_rebalance_weights
+
+    # 1. 100% single asset concentrated portfolio
+    weights_100 = compute_optimal_rebalance_weights({"NVDA": 100})
+    assert max(weights_100.values()) <= 0.25
+    hhi_100 = sum(w**2 for w in weights_100.values())
+    assert (1.0 / hhi_100) >= 4.0
+    assert len(weights_100) >= 5
+
+    # 2. 80/20 two-asset portfolio
+    weights_8020 = compute_optimal_rebalance_weights({"BTC-USD": 80, "SOL-USD": 20})
+    assert max(weights_8020.values()) <= 0.25
+    hhi_8020 = sum(w**2 for w in weights_8020.values())
+    assert (1.0 / hhi_8020) >= 4.0
