@@ -211,6 +211,9 @@ export function AurenSidebar({
   const currentActive = (currentTab as NavItemKey) || activeItem;
 
   const handleItemClick = (entry: NavEntry, e: React.MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      return;
+    }
     e.preventDefault();
     setActiveItem(entry.id);
     if (onSelectTab) {
