@@ -376,6 +376,14 @@ def encode_risk_attestation_calldata(
 def decode_erc8021_calldata(calldata_hex: str) -> Dict[str, Any]:
     """Decode an on-chain Base transaction input containing AUREN audit payload and ERC-8021 suffix."""
     raw = calldata_hex.strip().lower().removeprefix("0x")
+    if len(raw) % 2 != 0:
+        return {
+            "erc8021_verified": False,
+            "builder_code": None,
+            "payload_text": "",
+            "is_auren_audit": False,
+        }
+
     has_marker = raw.endswith(ERC8021_MARKER)
     builder_code: Optional[str] = None
     payload_hex = raw
@@ -385,13 +393,19 @@ def decode_erc8021_calldata(calldata_hex: str) -> Dict[str, Any]:
         schema_id = without_marker[-2:]
         len_hex = without_marker[-4:-2]
         if schema_id == "00":
-            code_len = int(len_hex, 16)
-            code_hex_chars = code_len * 2
-            body = without_marker[:-4]
-            if len(body) >= code_hex_chars:
-                code_hex = body[-code_hex_chars:] if code_hex_chars > 0 else ""
-                builder_code = bytes.fromhex(code_hex).decode("ascii", errors="replace")
-                payload_hex = body[:-code_hex_chars] if code_hex_chars > 0 else body
+            try:
+                code_len = int(len_hex, 16)
+                code_hex_chars = code_len * 2
+                body = without_marker[:-4]
+                if len(body) >= code_hex_chars:
+                    code_hex = body[-code_hex_chars:] if code_hex_chars > 0 else ""
+                    raw_bytes = bytes.fromhex(code_hex)
+                    decoded_code = raw_bytes.decode("ascii")
+                    if decoded_code and all(32 <= ord(c) <= 126 for c in decoded_code):
+                        builder_code = decoded_code
+                        payload_hex = body[:-code_hex_chars] if code_hex_chars > 0 else body
+            except Exception:
+                builder_code = None
 
     try:
         payload_text = bytes.fromhex(payload_hex).decode("utf-8", errors="replace")
