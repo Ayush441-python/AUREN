@@ -23,6 +23,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { assetVolatilityRows, formatAssetVolatility } from "@/lib/assetVolatility";
 import type { RiskAnalysis } from "@/lib/types";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
@@ -307,22 +308,24 @@ export function VolatilityAnalysisView({ data }: NavViewProps) {
           Asset Volatility Ranking
         </h2>
         <div className="mt-3 space-y-2.5">
-          {Object.entries(data.normalized_weights).map(([ticker, weight]) => {
-            const assetVol = data.volatility * (0.8 + (ticker.charCodeAt(0) % 5) * 0.1);
-            return (
-              <div key={ticker} className="flex items-center justify-between border-b border-[#1D2128] pb-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold text-[#F4F2ED]">{ticker}</span>
-                  <span className="text-[11px] text-[#636B75]">Weight: {formatPercent(weight)}</span>
-                </div>
-                <div className="flex items-center gap-4">
-                  <span className="font-mono text-xs text-[#D6B56D]">
-                    σ = {formatPercent(assetVol)}
-                  </span>
-                </div>
+          {assetVolatilityRows(data.normalized_weights, data.volatility).map((row) => (
+            <div key={row.ticker} className="flex items-center justify-between border-b border-[#1D2128] pb-2 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-semibold text-[#F4F2ED]">{row.ticker}</span>
+                <span className="text-[11px] text-[#636B75]">Weight: {formatPercent(row.weight)}</span>
               </div>
-            );
-          })}
+              <div className="flex items-center gap-4">
+                <span
+                  className={cn(
+                    "font-mono text-xs",
+                    row.volatility === null ? "text-[#636B75]" : "text-[#D6B56D]"
+                  )}
+                >
+                  {formatAssetVolatility(row.volatility)}
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
