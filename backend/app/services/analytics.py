@@ -24,6 +24,7 @@ from engine.wallet import (
     BASE_RPC,
     holdings_to_portfolio,
     is_valid_address,
+    validate_rpc_url,
 )
 from backend.app.utils.serializers import finite, json_safe
 
@@ -249,14 +250,22 @@ def inspect_wallet_address(address: str, rpc_url: str | None = None) -> dict:
         )
 
     rpc = rpc_url or BASE_RPC
+    try:
+        validate_rpc_url(rpc)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+
     fetch_wallet = _get_wallet_holdings_fn()
 
     try:
         info = fetch_wallet(address, set(SECTORS), rpc)
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Error querying on-chain wallet data: {str(e)}",
+            detail="Error querying on-chain wallet data",
         )
 
     rows = info["rows"]

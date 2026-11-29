@@ -1,12 +1,15 @@
 """Read-only Base wallet support: find tokenized stocks, native ETH, and major Base assets."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
 import pathlib
 import re
+import socket
 from typing import Any, Dict, List, Optional, Set, Tuple
+from urllib.parse import urlparse
 
 import pandas as pd
 import requests
@@ -128,6 +131,64 @@ def list_tokenized_stocks(timeout: int = 5) -> List[Dict[str, Any]]:
 
     bundled = load_bundled_tokens()
     return bundled if bundled else tokens
+
+
+def _is_restricted_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """True for loopback, private, link-local, multicast, reserved or unspecified addresses."""
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_rpc_url(rpc_url: str) -> str:
+    """Validate a caller-supplied RPC URL to prevent SSRF.
+
+    Requires the https scheme and rejects any host that is, or resolves to, a
+    loopback / private / link-local / multicast / reserved / unspecified address.
+    Returns the URL unchanged when it is valid.
+    """
+    if not rpc_url or not rpc_url.strip():
+        raise ValueError("rpc_url must not be empty")
+    parsed = urlparse(rpc_url.strip())
+    if parsed.scheme != "https":
+        raise ValueError("rpc_url must use the https scheme")
+    host = parsed.hostname
+    if not host:
+        raise ValueError("rpc_url must include a hostname")
+
+    def _check_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address, label: str) -> None:
+        if _is_restricted_ip(ip):
+            raise ValueError(f"rpc_url host {label} resolves to a restricted network address")
+
+    # Literal IP address as the host
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None  # not a literal IP; treat as a hostname to resolve
+
+    if ip is not None:
+        _check_ip(ip, host)
+        return rpc_url
+
+    # Hostname: resolve and reject if any resolved address is restricted.
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or 443)
+    except OSError as exc:
+        raise ValueError(f"rpc_url host '{host}' could not be resolved: {exc}") from exc
+    if not infos:
+        raise ValueError(f"rpc_url host '{host}' could not be resolved")
+    for _family, _type, _proto, _canon, sockaddr in infos:
+        try:
+            ip = ipaddress.ip_address(sockaddr[0])
+        except ValueError:
+            continue
+        _check_ip(ip, f"{host} ({sockaddr[0]})")
+    return rpc_url
 
 
 def _rpc_post_with_failover(payload: Any, rpc_urls: List[str], timeout: int = 15) -> Any:
