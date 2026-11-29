@@ -1,7 +1,20 @@
 from typing import Any, Dict, Optional
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, Field, field_validator
+
+from engine.wallet import validate_builder_code
 
 PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
+
+
+def _check_builder_code(value: Optional[str]) -> Optional[str]:
+    """Reject a Builder Code the ERC-8021 encoder cannot represent, as a validation error."""
+    if value is None:
+        return value
+    try:
+        return validate_builder_code(value)
+    except ValueError as exc:
+        raise ValueError(f"builder_code rejected: {exc}") from exc
 
 
 class PortfolioRequest(BaseModel):
@@ -68,8 +81,13 @@ class AttestEncodeRequest(BaseModel):
     portfolio_name: str = Field(default="Base Portfolio", description="Portfolio name")
     builder_code: str = Field(
         default="bc_auren",
-        description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
+        description=(
+            "Base Builder Code (bc_...) for ERC-8021 calldata attribution. Must be ASCII "
+            "and at most 255 bytes."
+        ),
     )
+
+    _builder_code_is_encodable = field_validator("builder_code")(_check_builder_code)
 
 
 class AttestDecodeRequest(BaseModel):
@@ -94,6 +112,11 @@ class RebalanceRequest(BaseModel):
     )
     builder_code: str = Field(
         default="bc_auren",
-        description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
+        description=(
+            "Base Builder Code (bc_...) for ERC-8021 calldata attribution. Must be ASCII "
+            "and at most 255 bytes."
+        ),
     )
+
+    _builder_code_is_encodable = field_validator("builder_code")(_check_builder_code)
 
