@@ -107,3 +107,46 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_wallet_rejects_ssrf_rpc_url(monkeypatch):
+    """POST /wallet must reject non-https and loopback/private rpc_url values (SSRF)."""
+    import backend.app.main as api_module
+
+    seen = {}
+
+    def _stub(addr, supported, rpc):
+        seen["rpc"] = rpc
+        return {"rows": [], "n_tokens": 0}
+
+    monkeypatch.setattr(api_module, "wallet_holdings", _stub)
+    addr = "0x" + "a" * 40
+
+    for bad in [
+        "http://127.0.0.1:9999/",
+        "https://127.0.0.1:9999/",
+        "http://localhost:9999/",
+        "https://0.0.0.0/",
+    ]:
+        res = client.post("/wallet", json={"address": addr, "rpc_url": bad})
+        assert res.status_code == 400, f"{bad} -> {res.status_code}"
+
+    # Public https RPC is still accepted.
+    res = client.post("/wallet", json={"address": addr, "rpc_url": "https://mainnet.base.org"})
+    assert res.status_code == 200
+
+
+def test_wallet_502_omits_raw_exception(monkeypatch):
+    """502 responses must not leak raw exception strings (internal error leakage)."""
+    import backend.app.main as api_module
+
+    monkeypatch.setattr(
+        api_module,
+        "wallet_holdings",
+        lambda addr, supported, rpc: (_ for _ in ()).throw(RuntimeError("boom internal detail")),
+    )
+    res = client.post("/wallet", json={"address": "0x" + "a" * 40})
+    assert res.status_code == 502
+    detail = res.json()["detail"]
+    assert "boom internal detail" not in detail
+    assert "RuntimeError" not in detail
