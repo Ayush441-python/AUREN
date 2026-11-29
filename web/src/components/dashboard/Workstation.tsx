@@ -288,6 +288,7 @@ export function Workstation({
         {/* PREFERENCES Sections */}
         {activeTab === "settings" && <SettingsView />}
         {activeTab === "help-support" && <HelpSupportView />}
+        {activeTab === "docs" && <DocsProofView data={data} />}
       </DashboardShell>
 
       <PortfolioBuilderModal

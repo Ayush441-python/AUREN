@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   Compass,
   LayoutDashboard,
   Briefcase,
@@ -179,6 +180,13 @@ export const NAVIGATION_STRUCTURE: NavSection[] = [
         icon: HelpCircle,
         route: "/dashboard?tab=help-support",
         description: "Mathematical formulation docs and platform guide",
+      },
+      {
+        id: "docs",
+        label: "Proofs & API",
+        icon: BookOpen,
+        route: "/dashboard?tab=docs",
+        description: "API endpoints and formal mathematical proofs",
       },
     ],
   },
