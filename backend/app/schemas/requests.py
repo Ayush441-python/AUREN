@@ -1,7 +1,23 @@
 from typing import Any, Dict, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
+
+
+def _validate_builder_code(value: str) -> str:
+    """Reject builder codes that cannot be encoded as an ERC-8021 Schema 0 suffix.
+
+    The suffix stores the code as ASCII bytes with a one-byte length prefix, so
+    non-ASCII text or more than 255 bytes would otherwise raise inside the
+    encoder and surface as an HTTP 500.
+    """
+    from engine.wallet import encode_erc8021_suffix
+
+    try:
+        encode_erc8021_suffix(value)
+    except ValueError as exc:
+        raise ValueError(str(exc)) from None
+    return value
 
 
 class PortfolioRequest(BaseModel):
@@ -71,6 +87,11 @@ class AttestEncodeRequest(BaseModel):
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
 
+    @field_validator("builder_code")
+    @classmethod
+    def _check_builder_code(cls, value: str) -> str:
+        return _validate_builder_code(value)
+
 
 class AttestDecodeRequest(BaseModel):
     calldata: str = Field(..., description="Hex transaction calldata (0x...) from Base Mainnet")
@@ -97,3 +118,7 @@ class RebalanceRequest(BaseModel):
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
 
+    @field_validator("builder_code")
+    @classmethod
+    def _check_builder_code(cls, value: str) -> str:
+        return _validate_builder_code(value)

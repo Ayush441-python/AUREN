@@ -250,3 +250,37 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+@pytest.mark.parametrize("bad_code", ["bc_é", "bc_\u2603", "bc_" + "a" * 253])
+def test_invalid_builder_code_is_rejected_not_500(bad_code):
+    from engine.wallet import encode_erc8021_suffix
+
+    # The encoder raises a ValueError (not UnicodeEncodeError) for unencodable codes.
+    with pytest.raises(ValueError):
+        encode_erc8021_suffix(bad_code)
+
+    lenient = TestClient(app, raise_server_exceptions=False)
+    enc = lenient.post(
+        "/attest/encode",
+        json={"score": 50, "level": "Medium", "top_asset": "NVDA", "builder_code": bad_code},
+    )
+    assert enc.status_code == 422
+
+    # /rebalance must fail fast on request validation, before any price lookup.
+    reb = lenient.post(
+        "/rebalance",
+        json={"weights": {"NVDA": 60, "ETH-USD": 40}, "builder_code": bad_code},
+    )
+    assert reb.status_code == 422
+
+
+def test_builder_code_at_255_byte_limit_still_encodes():
+    code = "bc_" + "a" * 252
+    assert len(code.encode("ascii")) == 255
+    res = client.post(
+        "/attest/encode",
+        json={"score": 50, "level": "Medium", "top_asset": "NVDA", "builder_code": code},
+    )
+    assert res.status_code == 200
+    assert res.json()["calldata"].endswith("ff00" + "80218021802180218021802180218021")
