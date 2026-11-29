@@ -169,11 +169,11 @@ export function MarketOverviewView({ data }: NavViewProps) {
     <div className="space-y-6">
       <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-5">
         <span className="font-mono text-[9px] uppercase tracking-widest text-[#D6B56D]">
-          Global Macro Surveillance
+          Global Macro Surveillance &bull; Reference Overview
         </span>
         <h1 className="mt-1 font-sans text-xl font-bold text-[#F4F2ED]">Market Overview</h1>
         <p className="mt-1 text-xs text-[#9299A3]">
-          Real-time cross-asset benchmark indices, liquidity regime, and risk premium environment.
+          Cross-asset benchmark indices, liquidity regime, and risk premium environment (illustrative reference data).
         </p>
       </div>
 
