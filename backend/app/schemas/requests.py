@@ -1,7 +1,22 @@
 from typing import Any, Dict, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
+
+
+def _validate_builder_code(v: str) -> str:
+    if v is None:
+        return v
+    clean = v.strip()
+    if not clean:
+        return clean
+    try:
+        raw = clean.encode("ascii")
+    except UnicodeEncodeError:
+        raise ValueError("Builder code must be ASCII and at most 255 bytes")
+    if len(raw) > 255:
+        raise ValueError("Builder code must be ASCII and at most 255 bytes")
+    return v
 
 
 class PortfolioRequest(BaseModel):
@@ -71,6 +86,11 @@ class AttestEncodeRequest(BaseModel):
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
 
+    @field_validator("builder_code")
+    @classmethod
+    def validate_builder_code(cls, v: str) -> str:
+        return _validate_builder_code(v)
+
 
 class AttestDecodeRequest(BaseModel):
     calldata: str = Field(..., description="Hex transaction calldata (0x...) from Base Mainnet")
@@ -96,4 +116,9 @@ class RebalanceRequest(BaseModel):
         default="bc_auren",
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
+
+    @field_validator("builder_code")
+    @classmethod
+    def validate_builder_code(cls, v: str) -> str:
+        return _validate_builder_code(v)
 
