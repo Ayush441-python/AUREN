@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -52,8 +52,17 @@ export function WalletConnectModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [emptyNotice, setEmptyNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const requestGeneration = useRef(0);
+
+  const cancelPendingRequest = () => {
+    requestGeneration.current += 1;
+    setLoading(false);
+    setErrorMessage(null);
+    setEmptyNotice(null);
+  };
 
   const loadBaseDemoPortfolio = () => {
+    cancelPendingRequest();
     const total = BASE_STOCKS_DEMO_PRESET.holdings.reduce((sum, [, w]) => sum + w, 0);
     const weights = Object.fromEntries(
       BASE_STOCKS_DEMO_PRESET.holdings.map(([ticker, w]) => [ticker, w / total])
@@ -62,10 +71,15 @@ export function WalletConnectModal({
     onClose();
   };
 
-  const applyInspectedWallet = async (address: string, labelPrefix: string) => {
+  const applyInspectedWallet = async (
+    address: string,
+    labelPrefix: string,
+    generation: number
+  ) => {
     setEmptyNotice(null);
     try {
       const response = await inspectWallet(address);
+      if (generation !== requestGeneration.current) return;
       if (response.has_holdings && Object.keys(response.portfolio || {}).length > 0) {
         onSelectPortfolio(
           response.portfolio,
@@ -78,6 +92,7 @@ export function WalletConnectModal({
       onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
       onClose();
     } catch {
+      if (generation !== requestGeneration.current) return;
       // In case backend is asleep or times out, still allow user to connect their wallet address with empty statistics
       onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
       onClose();
@@ -85,19 +100,22 @@ export function WalletConnectModal({
   };
 
   const connectBrowser = async () => {
+    const generation = ++requestGeneration.current;
     setLoading(true);
     setErrorMessage(null);
     try {
       const address = await onConnectBrowser();
+      if (generation !== requestGeneration.current) return;
       if (!address) {
         setErrorMessage("No wallet address was returned by the browser provider.");
         return;
       }
-      await applyInspectedWallet(address, "Base Wallet");
+      await applyInspectedWallet(address, "Base Wallet", generation);
     } catch (error) {
+      if (generation !== requestGeneration.current) return;
       setErrorMessage(message(error, "Wallet connection failed."));
     } finally {
-      setLoading(false);
+      if (generation === requestGeneration.current) setLoading(false);
     }
   };
 
@@ -107,14 +125,16 @@ export function WalletConnectModal({
       setErrorMessage("Enter a public Base EVM address.");
       return;
     }
+    const generation = ++requestGeneration.current;
     setLoading(true);
     setErrorMessage(null);
     try {
-      await applyInspectedWallet(target, "Base");
+      await applyInspectedWallet(target, "Base", generation);
     } catch (error) {
+      if (generation !== requestGeneration.current) return;
       setErrorMessage(message(error, "The wallet service did not respond."));
     } finally {
-      setLoading(false);
+      if (generation === requestGeneration.current) setLoading(false);
     }
   };
 
@@ -129,10 +149,20 @@ export function WalletConnectModal({
     }
   };
 
+  const closeDialog = () => {
+    cancelPendingRequest();
+    onClose();
+  };
+
+  const disconnect = () => {
+    cancelPendingRequest();
+    onDisconnect();
+  };
+
   return (
     <Dialog
       open={isOpen}
-      onClose={onClose}
+      onClose={closeDialog}
       title="Connect wallet"
       description="Read-only EVM wallet inspection. AUREN requests no signatures and never needs private keys."
       size="md"
@@ -183,7 +213,7 @@ export function WalletConnectModal({
                 )}
                 Sync holdings
               </Button>
-              <Button variant="secondary" onClick={onDisconnect} className="shrink-0">
+              <Button variant="secondary" onClick={disconnect} className="shrink-0">
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
                 Disconnect
               </Button>
