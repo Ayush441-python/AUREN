@@ -211,17 +211,21 @@ def build_o1_rebalance_plan(
         action = "BUY" if delta > 0 else "SELL"
         usd_amount = round(abs(delta) * portfolio_value, 2)
         meta = ticker_catalog.get(tk)
-        contract_addr = (
-            meta["contract_address"]
-            if meta
-            else "0x4200000000000000000000000000000000000006"
-        )
-        symbol = meta["symbol"] if meta else tk
-        decimals = meta["decimals"] if meta else 18
+        if not meta:
+            # Skip unmapped tickers; do not silently route arbitrary assets to WETH
+            continue
+
+        contract_addr = meta["contract_address"]
+        symbol = meta["symbol"]
+        decimals = meta["decimals"]
         alpha_rank = alpha_rank_by_addr.get(contract_addr.lower())
 
         token_in = USDC_BASE_ADDRESS if action == "BUY" else contract_addr
         token_out = contract_addr if action == "BUY" else USDC_BASE_ADDRESS
+
+        # Prevent invalid self-swaps (e.g. USDC -> USDC cash delta)
+        if token_in.lower() == token_out.lower():
+            continue
 
         o1_terminal_url = (
             f"{O1_TERMINAL_BASE_URL}/?networkId={BASE_NETWORK_ID}"
