@@ -9,14 +9,48 @@ interface HeatmapProps {
   matrix: CorrelationMatrix;
 }
 
-interface Selection {
+interface PairSelection {
   row: string;
   column: string;
+}
+
+interface Selection extends PairSelection {
   value: number;
   high: boolean;
 }
 
 const highThreshold = 0.7;
+
+function initialPair(matrix: CorrelationMatrix): PairSelection | null {
+  if (!matrix.columns.length) return null;
+  return {
+    row: matrix.columns[0],
+    column: matrix.columns[1] ?? matrix.columns[0],
+  };
+}
+
+function resolveSelection(
+  matrix: CorrelationMatrix,
+  pair: PairSelection | null
+): Selection | null {
+  const columns = matrix.columns;
+  if (!columns.length) return null;
+
+  const validPair =
+    pair && columns.includes(pair.row) && columns.includes(pair.column)
+      ? pair
+      : initialPair(matrix);
+  const rowIndex = validPair ? columns.indexOf(validPair.row) : 0;
+  const columnIndex = validPair ? columns.indexOf(validPair.column) : 0;
+  const value = matrix.data[rowIndex]?.[columnIndex] ?? 0;
+
+  return {
+    row: columns[rowIndex],
+    column: columns[columnIndex],
+    value,
+    high: rowIndex !== columnIndex && value > highThreshold,
+  };
+}
 
 function cellAppearance(value: number, diagonal: boolean) {
   if (diagonal) {
@@ -57,16 +91,8 @@ function cellAppearance(value: number, diagonal: boolean) {
 
 export function Heatmap({ matrix }: HeatmapProps) {
   const columns = matrix.columns;
-  const [selected, setSelected] = useState<Selection | null>(() => {
-    if (!columns.length) return null;
-    const value = matrix.data[0]?.[1] ?? 0;
-    return {
-      row: columns[0],
-      column: columns[1] ?? columns[0],
-      value,
-      high: value > highThreshold,
-    };
-  });
+  const [pair, setPair] = useState<PairSelection | null>(() => initialPair(matrix));
+  const selected = resolveSelection(matrix, pair);
 
   if (!columns.length) {
     return (
@@ -123,12 +149,12 @@ export function Heatmap({ matrix }: HeatmapProps) {
                       <button
                         type="button"
                         onFocus={() =>
-                          setSelected({ row, column, value, high })
+                          setPair({ row, column })
                         }
                         onMouseEnter={() =>
-                          setSelected({ row, column, value, high })
+                          setPair({ row, column })
                         }
-                        onClick={() => setSelected({ row, column, value, high })}
+                        onClick={() => setPair({ row, column })}
                         aria-label={`${row} and ${column}, Pearson correlation ${formatNumber(
                           value,
                           2
