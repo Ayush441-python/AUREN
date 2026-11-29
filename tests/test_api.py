@@ -1,3 +1,5 @@
+from backend.app.core.config import settings
+import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
 
@@ -107,3 +109,41 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+from unittest.mock import Mock
+
+
+@pytest.mark.parametrize(
+    ("base_url", "api_key", "expected_status"),
+    [
+        ("http://localhost:11434/v1", "", 200),
+        ("http://127.0.0.1:11434/v1", "", 200),
+        ("http://[::1]:11434/v1", "", 200),
+        ("https://api.groq.com/openai/v1", "", 503),
+        ("https://api.groq.com/openai/v1", "test-key", 200),
+        ("http://localhost.example/v1", "", 503),
+    ],
+)
+def test_report_provider_authentication(monkeypatch, base_url, api_key, expected_status):
+    monkeypatch.setattr(settings, "LLM_BASE_URL", base_url)
+    monkeypatch.setattr(settings, "LLM_MODEL", "llama3.2")
+    monkeypatch.setattr(settings, "LLM_API_KEY", api_key)
+    upstream = Mock(ok=True)
+    upstream.json.return_value = {
+        "choices": [{"message": {"content": "Risk score: 35."}}],
+    }
+    post = Mock(return_value=upstream)
+    monkeypatch.setattr("engine.report.requests.post", post)
+
+    response = client.post("/report", json={"metrics": {"score": 35}})
+
+    assert response.status_code == expected_status
+    if expected_status == 503:
+        post.assert_not_called()
+        return
+
+    assert response.json()["report"] == "Risk score: 35."
+    post.assert_called_once()
+    assert post.call_args.args == (f"{base_url}/chat/completions",)
+    expected_auth = f"Bearer {api_key}" if api_key else None
+    assert post.call_args.kwargs["headers"].get("Authorization") == expected_auth
