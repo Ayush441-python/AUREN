@@ -34,7 +34,25 @@ def max_drawdown(pr: pd.Series) -> float:
 
 
 def correlation(prices: pd.DataFrame, tickers) -> pd.DataFrame:
-    return prices[list(tickers)].dropna().pct_change().dropna().corr()
+    """Pearson correlation of daily returns.
+
+    A constant series (a dollar-pegged stablecoin, a halted ticker) has zero variance, so its
+    returns are all 0.0 and pandas returns NaN for its whole row/column -- including the diagonal,
+    because the correlation of a variable with itself is 0/0 in that case. The mathematical
+    invariant Corr(X, X) = 1.0 still holds by definition, so the diagonal is restored here: a
+    caller that fills the remaining NaN with 0.0 then gets the correct "undefined correlation"
+    off-diagonal without losing the diagonal's meaning. The returned frame is symmetric and every
+    diagonal entry is exactly 1.0.
+    """
+    corr = prices[list(tickers)].dropna().pct_change().dropna().corr()
+    for t in corr.columns:
+        corr.loc[t, t] = 1.0
+    # Zero-variance rows come back entirely NaN; make the matrix symmetric so a caller filling NaN
+    # with 0.0 cannot produce an asymmetric matrix (NaN vs 0.0 in the mirrored cell).
+    corr = corr.fillna(corr.T)
+    for t in corr.columns:
+        corr.loc[t, t] = 1.0
+    return corr
 
 
 def high_pairs(corr: pd.DataFrame, threshold: float = 0.7) -> list[tuple]:
