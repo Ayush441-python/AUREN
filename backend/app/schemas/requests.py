@@ -1,5 +1,8 @@
 from typing import Any, Dict, Optional
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, Field, field_validator
+
+from backend.app.utils.net import BlockedAddressError, require_https_public_url
 
 PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
 
@@ -57,8 +60,21 @@ class WalletRequest(BaseModel):
     )
     rpc_url: Optional[str] = Field(
         default=None,
-        description="Optional Base RPC node URL. Defaults to public Base RPC or BASE_RPC_URL environment variable.",
+        description=(
+            "Optional Base RPC node URL. Defaults to public Base RPC or BASE_RPC_URL "
+            "environment variable. Must be https and resolve to a public address."
+        ),
     )
+
+    @field_validator("rpc_url")
+    @classmethod
+    def _rpc_url_must_be_public_https(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        try:
+            return require_https_public_url(value)
+        except BlockedAddressError as exc:
+            raise ValueError(f"rpc_url rejected: {exc}") from exc
 
 
 class AttestEncodeRequest(BaseModel):
