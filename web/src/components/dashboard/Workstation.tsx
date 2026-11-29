@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BASE_PORTFOLIO_ANALYSIS, EMPTY_PORTFOLIO_ANALYSIS } from "@/lib/mock";
 import { calculateRisk } from "@/lib/api";
+import { resolveSavedPortfolio } from "@/lib/savedPortfolios";
 import { useWallet } from "@/lib/useWallet";
 import type { RiskAnalysis } from "@/lib/types";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
@@ -91,9 +92,10 @@ export function Workstation({
   const [simulation, setSimulation] = useState<SimulationComparison | null>(null);
 
   const wallet = useWallet();
+  const savedPortfolioDef = resolveSavedPortfolio(portfolioId);
   const portfolioName =
     customPortfolioName ??
-    (portfolioId ? `Portfolio ${portfolioId}` : "Balanced Multi-Asset");
+    (savedPortfolioDef ? savedPortfolioDef.name : portfolioId ? `Portfolio ${portfolioId}` : "Balanced Multi-Asset");
 
   const buildHref = useCallback(
     (tab: NavItemKey) => {
@@ -121,7 +123,12 @@ export function Workstation({
 
   useEffect(() => {
     let active = true;
-    calculateRisk(BASE_PORTFOLIO_ANALYSIS.normalized_weights)
+    setLoading(true);
+    const targetWeights = savedPortfolioDef
+      ? savedPortfolioDef.weights
+      : BASE_PORTFOLIO_ANALYSIS.normalized_weights;
+
+    calculateRisk(targetWeights)
       .then((live) => {
         if (!active || !live || typeof live.score !== "number") return;
         setData(live);
@@ -144,7 +151,7 @@ export function Workstation({
     return () => {
       active = false;
     };
-  }, []);
+  }, [portfolioId]);
 
   const handleApplyPortfolio = useCallback(
     async (weights: Record<string, number>, name: string) => {
@@ -282,7 +289,7 @@ export function Workstation({
 
         {/* WORKSPACE Sections */}
         {activeTab === "watchlist" && <WatchlistView />}
-        {activeTab === "saved-portfolios" && <SavedPortfoliosView />}
+        {activeTab === "saved-portfolios" && <SavedPortfoliosView onSelectPortfolio={(p) => { handleApplyPortfolio(p.weights, p.name); selectTab("overview"); }} />}
         {activeTab === "reports" && <ReportView data={data} />}
 
         {/* PREFERENCES Sections */}
