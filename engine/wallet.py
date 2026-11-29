@@ -325,6 +325,7 @@ def holdings_to_portfolio(
 
 
 ERC8021_MARKER = "80218021802180218021802180218021"
+# Base BuilderCodes.isValidCode() rejects non-empty codes over 32 bytes.
 BUILDER_CODE_MAX_BYTES = 32
 BUILDER_CODE_PATTERN = re.compile(r"^[a-z0-9_]+$")
 
