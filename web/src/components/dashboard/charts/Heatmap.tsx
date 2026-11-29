@@ -41,7 +41,7 @@ function cellAppearance(value: number, diagonal: boolean) {
       color: "#EACB83",
     };
   }
-  if (value <= -0.2) {
+  if (value <= 0.2) {
     return {
       backgroundColor: `rgba(52,211,153,${0.08 + intensity * 0.18})`,
       borderColor: "rgba(52,211,153,0.3)",
