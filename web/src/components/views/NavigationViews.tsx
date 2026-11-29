@@ -407,33 +407,12 @@ export function WatchlistView() {
 /**
  * 5. Saved Portfolios View
  */
-export function SavedPortfoliosView() {
-  const saved = [
-    {
-      id: "p-balanced-01",
-      name: "Global Balanced 60/40",
-      description: "Equities, aggregate treasuries, gold hedge",
-      created: "2026-11-20",
-      riskScore: 42,
-      assets: 6,
-    },
-    {
-      id: "p-tech-tilt",
-      name: "AI & Semiconductor Overweight",
-      description: "High growth momentum factor allocation",
-      created: "2026-11-24",
-      riskScore: 78,
-      assets: 8,
-    },
-    {
-      id: "p-all-weather",
-      name: "Bridgewater Style All-Weather",
-      description: "Risk parity across macroeconomic environments",
-      created: "2026-11-15",
-      riskScore: 28,
-      assets: 9,
-    },
-  ];
+interface SavedPortfoliosViewProps {
+  onSelectPortfolio?: (portfolio: SavedPortfolio) => void;
+}
+
+export function SavedPortfoliosView({ onSelectPortfolio }: SavedPortfoliosViewProps = {}) {
+  const saved = SAVED_PORTFOLIOS;
 
   return (
     <div className="space-y-6">
@@ -468,12 +447,22 @@ export function SavedPortfoliosView() {
 
             <div className="mt-5 flex items-center justify-between border-t border-[#1D2128] pt-3 text-xs">
               <span className="font-mono text-[#636B75]">{p.assets} Instruments</span>
-              <a
-                href={`/dashboard?tab=overview&portfolio=${p.id}`}
-                className="flex items-center gap-1 font-semibold text-[#D6B56D] hover:underline"
-              >
-                Load Portfolio <ArrowUpRight className="h-3 w-3" />
-              </a>
+              {onSelectPortfolio ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectPortfolio(p)}
+                  className="flex items-center gap-1 font-semibold text-[#D6B56D] hover:underline cursor-pointer"
+                >
+                  Load Portfolio <ArrowUpRight className="h-3 w-3" />
+                </button>
+              ) : (
+                <a
+                  href={`/dashboard?tab=overview&portfolio=${p.id}`}
+                  className="flex items-center gap-1 font-semibold text-[#D6B56D] hover:underline"
+                >
+                  Load Portfolio <ArrowUpRight className="h-3 w-3" />
+                </a>
+              )}
             </div>
           </div>
         ))}
