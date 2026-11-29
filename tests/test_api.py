@@ -107,3 +107,19 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_risk_returns_observed_shape(monkeypatch):
+    import pandas as pd
+
+    prices = pd.DataFrame(
+        {"AAPL": [100.0] * 16 + [112.5] * 17},
+        index=pd.bdate_range("2026-01-02", periods=33),
+    )
+    monkeypatch.setattr("backend.app.main.load_prices", lambda tickers, period: prices[tickers])
+    response = client.post("/risk", json={"weights": {"AAPL": 1}})
+    assert response.status_code == 200
+    shape = response.json()["return_shape"]
+    assert round(shape["1"]["skewness"], 4) == 5.6569
+    assert round(shape["1"]["excess_kurtosis"], 4) == 32
+    assert shape["21"] == {"skewness": None, "excess_kurtosis": None}

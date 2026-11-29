@@ -28,6 +28,23 @@ def volatility(pr: pd.Series) -> float:
     return float(pr.std() * np.sqrt(252))  # annualised
 
 
+def return_shape(pr: pd.Series) -> dict:
+    """Adjusted sample skewness and Fisher excess kurtosis by trading horizon."""
+    result = {}
+    for window in (1, 10, 21):
+        sample = pr if window == 1 else (1 + pr).rolling(window).apply(np.prod, raw=True) - 1
+        sample = sample.replace([np.inf, -np.inf], np.nan).dropna()
+        spread = sample.max() - sample.min()
+        skewness = kurtosis = None
+        if len(sample) >= 3 and spread > 0:
+            scaled = (sample - sample.min()) / spread
+            skewness = float(scaled.skew())
+            if len(sample) >= 4:
+                kurtosis = float(scaled.kurt())
+        result[str(window)] = {"skewness": skewness, "excess_kurtosis": kurtosis}
+    return result
+
+
 def max_drawdown(pr: pd.Series) -> float:
     value = (1 + pr).cumprod()
     return float((value / value.cummax() - 1).min())

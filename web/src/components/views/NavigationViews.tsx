@@ -132,17 +132,17 @@ export function RiskMetricsView({ data, portfolioName }: NavViewProps) {
               </tr>
               <tr>
                 <td className="py-3 font-medium text-[#F4F2ED]">Skewness Coefficient</td>
-                <td className="py-3">-0.34</td>
-                <td className="py-3">-0.29</td>
-                <td className="py-3">-0.21</td>
+                {(["1", "10", "21"] as const).map((horizon) => (
+                  <td key={horizon} className="py-3">{formatNumber(data.return_shape?.[horizon]?.skewness, 2)}</td>
+                ))}
                 <td className="py-3 text-[#9299A3]">Fisher-Pearson G1</td>
               </tr>
               <tr>
                 <td className="py-3 font-medium text-[#F4F2ED]">Excess Kurtosis</td>
-                <td className="py-3 text-[#D6B56D]">+2.18</td>
-                <td className="py-3 text-[#D6B56D]">+1.95</td>
-                <td className="py-3 text-[#D6B56D]">+1.42</td>
-                <td className="py-3 text-[#9299A3]">Leptokurtic (Fat Tails)</td>
+                {(["1", "10", "21"] as const).map((horizon) => (
+                  <td key={horizon} className="py-3 text-[#D6B56D]">{formatNumber(data.return_shape?.[horizon]?.excess_kurtosis, 2)}</td>
+                ))}
+                <td className="py-3 text-[#9299A3]">Fisher excess (normal = 0)</td>
               </tr>
             </tbody>
           </table>
