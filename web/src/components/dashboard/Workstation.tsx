@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { BASE_PORTFOLIO_ANALYSIS, EMPTY_PORTFOLIO_ANALYSIS } from "@/lib/mock";
 import { calculateRisk } from "@/lib/api";
@@ -146,16 +146,20 @@ export function Workstation({
     };
   }, []);
 
+  const activeRequestIdRef = useRef(0);
+
   const handleApplyPortfolio = useCallback(
     async (weights: Record<string, number>, name: string) => {
+      const requestId = ++activeRequestIdRef.current;
       const previousStatus = dataStatus;
-      setCustomPortfolioName(name);
       setLoading(true);
       setError(null);
       setSimulation(null);
 
       // Handle empty wallet scenario: keep all statistics empty and display prompt
       if (!weights || Object.keys(weights).length === 0) {
+        if (requestId !== activeRequestIdRef.current) return;
+        setCustomPortfolioName(name);
         setData(EMPTY_PORTFOLIO_ANALYSIS);
         setDataStatus("reference");
         setLoading(false);
@@ -166,13 +170,16 @@ export function Workstation({
 
       try {
         const live = await calculateRisk(weights);
+        if (requestId !== activeRequestIdRef.current) return;
         if (!live || typeof live.score !== "number") {
           throw new Error("The risk engine returned an incomplete analysis.");
         }
+        setCustomPortfolioName(name);
         setData(live);
         setDataStatus("live");
         selectTab("overview");
       } catch (applyError) {
+        if (requestId !== activeRequestIdRef.current) return;
         setDataStatus("stale");
         setError(
           `Could not analyze "${name}": ${errorMessage(
@@ -183,7 +190,9 @@ export function Workstation({
           } analysis.`
         );
       } finally {
-        setLoading(false);
+        if (requestId === activeRequestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
     [dataStatus, selectTab]
