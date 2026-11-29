@@ -25,6 +25,10 @@ export interface RiskAnalysis {
   correlation_matrix: CorrelationMatrix;
   concentration: ConcentrationMetrics;
   volatility: number;
+  return_shape?: Record<"1" | "10" | "21", {
+    skewness: number | null;
+    excess_kurtosis: number | null;
+  }>;
   max_drawdown: number;
   sector_exposure: Record<string, number>;
   correlated_pairs: [string, string, number][];

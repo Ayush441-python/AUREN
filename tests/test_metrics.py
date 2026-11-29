@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 from engine.metrics import (
+    return_shape,
     concentration,
     volatility,
     max_drawdown,
@@ -73,3 +74,29 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+from math import sqrt
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_return_shape_uses_empirical_horizon_distributions(direction):
+    sample = pd.Series([0.0] * 32)
+    sample.iloc[15] = direction * 0.125
+    result = return_shape(sample)
+    for horizon, n, hits in (("1", 32, 1), ("10", 23, 10)):
+        p = hits / n
+        variance = p * (1 - p)
+        g1 = direction * (1 - 2 * p) / sqrt(variance)
+        g2 = 1 / variance - 6
+        expected_skew = sqrt(n * (n - 1)) / (n - 2) * g1
+        expected_excess = (n - 1) * ((n + 1) * g2 + 6) / ((n - 2) * (n - 3))
+        assert result[horizon]["skewness"] == pytest.approx(expected_skew)
+        assert result[horizon]["excess_kurtosis"] == pytest.approx(expected_excess)
+    assert result["21"] == {"skewness": None, "excess_kurtosis": None}
+
+
+def test_return_shape_minimum_sample_for_each_estimator():
+    result = return_shape(pd.Series([-0.01, 0.0, 0.01]))
+    assert result["1"]["skewness"] == pytest.approx(0)
+    assert result["1"]["excess_kurtosis"] is None
+    assert result["10"] == {"skewness": None, "excess_kurtosis": None}

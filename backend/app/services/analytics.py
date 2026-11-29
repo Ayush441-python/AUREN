@@ -13,6 +13,7 @@ from engine.metrics import (
     high_pairs,
     max_drawdown,
     portfolio_returns,
+    return_shape,
     sector_exposure,
     volatility,
 )
@@ -182,6 +183,7 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
             "effective_assets": round(conc["effective_assets"], 2),
         },
         "volatility": round(vol, 4),
+        "return_shape": return_shape(pr),
         "max_drawdown": round(mdd, 4),
         "sector_exposure": {k: round(v, 4) for k, v in exposure.to_dict().items()},
         "correlated_pairs": pairs,
