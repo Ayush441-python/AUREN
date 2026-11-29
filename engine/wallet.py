@@ -325,16 +325,31 @@ def holdings_to_portfolio(
 
 
 ERC8021_MARKER = "80218021802180218021802180218021"
+BUILDER_CODE_MAX_BYTES = 32
+BUILDER_CODE_PATTERN = re.compile(r"^[a-z0-9_]+$")
+
+
+def validate_builder_code(builder_code: str) -> str:
+    clean_code = builder_code.strip()
+    if not clean_code:
+        return ""
+    try:
+        code_bytes = clean_code.encode("ascii")
+    except UnicodeEncodeError as error:
+        raise ValueError("Builder code must contain only 7-bit ASCII characters") from error
+    if len(code_bytes) > BUILDER_CODE_MAX_BYTES:
+        raise ValueError(f"Builder code exceeds {BUILDER_CODE_MAX_BYTES} bytes")
+    if not BUILDER_CODE_PATTERN.fullmatch(clean_code):
+        raise ValueError("Builder code may contain only lowercase letters, numbers, and underscores")
+    return clean_code
 
 
 def encode_erc8021_suffix(builder_code: str) -> str:
     """Encode Base Builder Code(s) into standard ERC-8021 Schema 0 calldata suffix hex (without 0x)."""
-    clean_code = builder_code.strip()
+    clean_code = validate_builder_code(builder_code)
     if not clean_code:
         return ""
     code_bytes = clean_code.encode("ascii")
-    if len(code_bytes) > 255:
-        raise ValueError("Builder code exceeds 255 bytes")
     return f"{code_bytes.hex()}{len(code_bytes):02x}00{ERC8021_MARKER}"
 
 
