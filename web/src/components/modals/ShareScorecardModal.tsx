@@ -163,15 +163,22 @@ export function ShareScorecardModal({
   );
 
   const portfolioSeries = useMemo(() => {
-    const s = data.price_series?.["Portfolio"] || [];
-    return s.length > 2 ? s : [100, 104, 102, 109, 115, 112, 121, 128];
+    const s = data.price_series?.["Portfolio"];
+    if (s && s.length >= 2) return s;
+    if (s && s.length === 1) return [s[0], s[0]];
+    return [100, 100];
   }, [data.price_series]);
 
   const totalReturnPct = useMemo(() => {
-    const first = portfolioSeries[0] || 100;
-    const last = portfolioSeries[portfolioSeries.length - 1] || 100;
+    const s = data.price_series?.["Portfolio"];
+    if (!s || s.length < 2) return "0.0";
+    const first = s[0];
+    const last = s[s.length - 1];
+    if (typeof first !== "number" || typeof last !== "number" || first === 0) {
+      return "0.0";
+    }
     return (((last - first) / first) * 100).toFixed(1);
-  }, [portfolioSeries]);
+  }, [data.price_series]);
 
   const shareText = useMemo(() => {
     const tagLine = customHandle.trim()
