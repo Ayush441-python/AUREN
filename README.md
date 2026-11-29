@@ -60,21 +60,20 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure Environment Secrets
-Create `.streamlit/secrets.toml` or `.env`:
-```toml
-LLM_BASE_URL = "https://api.groq.com/openai/v1"
-LLM_MODEL = "openai/gpt-oss-120b"
-LLM_REASONING_EFFORT = "low"
-LLM_API_KEY = "your-api-key-here"
-```
-
-### 3. Run the Streamlit Dashboard
+Copy `.env.example` to `.env` or set environment variables:
 ```bash
-streamlit run app.py
+cp .env.example .env
 ```
-Open [http://localhost:8501](http://localhost:8501) in your browser.
 
-### 4. Run the Next.js Institutional Workstation (New)
+### 3. Run the Risk API (FastAPI)
+```bash
+uvicorn backend.app.main:app --reload --port 8000
+```
+- API Docs (Swagger UI): [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- ReDoc: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+
+### 4. Run the Next.js Institutional Workstation
+In a second terminal:
 ```bash
 cd web
 npm install
@@ -82,15 +81,7 @@ npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) for the Next.js institutional workstation with Recharts, interactive stress testing sandbox, audited math proofs, and Base wallet integration.
 
-### 5. Run the Risk API (FastAPI)
-```bash
-uvicorn api:app --reload --port 8000
-```
-- API Docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- Interactive Swagger UI to test `/risk` requests.
-- **Classic Web frontend:** served at [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/).
-
-### 6. Run the Test Suite
+### 5. Run the Test Suite
 ```bash
 pytest
 ```
