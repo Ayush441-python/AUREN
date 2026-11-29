@@ -1,8 +1,50 @@
 import re
 import sys
+import urllib.parse
+import socket
+import ipaddress
+import logging
 from typing import Dict, List
 import pandas as pd
 from fastapi import HTTPException, status
+
+logger = logging.getLogger("auren-analytics")
+
+
+def validate_rpc_url(rpc_url: str) -> None:
+    """Validate that custom RPC URL uses HTTPS and does not resolve to private/loopback/link-local/reserved IPs (SSRF prevention)."""
+    parsed = urllib.parse.urlparse(rpc_url)
+    if parsed.scheme.lower() != "https":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid RPC URL: only HTTPS scheme is supported.",
+        )
+    if not parsed.hostname:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid RPC URL: missing hostname.",
+        )
+    try:
+        addr_info = socket.getaddrinfo(parsed.hostname, parsed.port or 443)
+        for family, socktype, proto, canonname, sockaddr in addr_info:
+            ip = ipaddress.ip_address(sockaddr[0])
+            if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid RPC URL: private, loopback, or reserved network addresses are not allowed.",
+                )
+    except HTTPException:
+        raise
+    except socket.gaierror:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid RPC URL: unable to resolve hostname '{parsed.hostname}'.",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid RPC URL: {e}",
+        )
 
 import engine.wallet as wallet_mod
 from engine.data import load_prices, load_volumes
@@ -248,15 +290,19 @@ def inspect_wallet_address(address: str, rpc_url: str | None = None) -> dict:
             detail=f"Invalid EVM/Base address: '{address}'. Expected format 0x followed by 40 hex characters.",
         )
 
+    if rpc_url:
+        validate_rpc_url(rpc_url)
+
     rpc = rpc_url or BASE_RPC
     fetch_wallet = _get_wallet_holdings_fn()
 
     try:
         info = fetch_wallet(address, set(SECTORS), rpc)
     except Exception as e:
+        logger.error(f"Error querying on-chain wallet data: {e}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Error querying on-chain wallet data: {str(e)}",
+            detail="Error querying on-chain wallet data.",
         )
 
     rows = info["rows"]
