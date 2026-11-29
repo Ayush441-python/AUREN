@@ -1,3 +1,4 @@
+import logging
 import re
 import sys
 from typing import Dict, List
@@ -26,6 +27,8 @@ from engine.wallet import (
     is_valid_address,
 )
 from backend.app.utils.serializers import finite, json_safe
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_and_validate_weights(weights: Dict[str, float]) -> pd.Series:
@@ -253,11 +256,12 @@ def inspect_wallet_address(address: str, rpc_url: str | None = None) -> dict:
 
     try:
         info = fetch_wallet(address, set(SECTORS), rpc)
-    except Exception as e:
+    except Exception as exc:  # noqa: BLE001 - the response text is deliberately generic
+        logger.warning("wallet read failed for %s: %s", address, exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Error querying on-chain wallet data: {str(e)}",
-        )
+            detail="Error querying on-chain wallet data at the requested RPC node.",
+        ) from None
 
     rows = info["rows"]
     df, total, skipped = holdings_to_portfolio(rows)
