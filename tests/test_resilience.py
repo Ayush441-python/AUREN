@@ -250,3 +250,33 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_builder_code_validation_rejects_non_ascii_and_oversized():
+    # Non-ASCII builder code returns 422
+    res = client.post(
+        "/attest/encode",
+        json={"score": 50, "level": "Medium", "top_asset": "NVDA", "builder_code": "bc_\u2022"},
+    )
+    assert res.status_code == 422
+
+    # Over 255 bytes returns 422
+    res = client.post(
+        "/attest/encode",
+        json={"score": 50, "level": "Medium", "top_asset": "NVDA", "builder_code": "bc_" + "a" * 253},
+    )
+    assert res.status_code == 422
+
+    # Exactly 255 bytes returns 200
+    res = client.post(
+        "/attest/encode",
+        json={"score": 50, "level": "Medium", "top_asset": "NVDA", "builder_code": "bc_" + "a" * 252},
+    )
+    assert res.status_code == 200
+
+    # /rebalance rejects invalid builder_code with 422 before market computation
+    res = client.post(
+        "/rebalance",
+        json={"weights": {"NVDA": 60, "ETH-USD": 40}, "builder_code": "bc_\u2022"},
+    )
+    assert res.status_code == 422

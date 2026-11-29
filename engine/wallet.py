@@ -332,7 +332,10 @@ def encode_erc8021_suffix(builder_code: str) -> str:
     clean_code = builder_code.strip()
     if not clean_code:
         return ""
-    code_bytes = clean_code.encode("ascii")
+    try:
+        code_bytes = clean_code.encode("ascii")
+    except UnicodeEncodeError as e:
+        raise ValueError("Builder code must be ASCII") from e
     if len(code_bytes) > 255:
         raise ValueError("Builder code exceeds 255 bytes")
     return f"{code_bytes.hex()}{len(code_bytes):02x}00{ERC8021_MARKER}"
