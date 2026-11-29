@@ -107,3 +107,30 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_wallet_ssrf_protection_and_generic_502(monkeypatch):
+    import backend.app.main as api_module
+
+    valid_addr = "0x" + "a" * 40
+
+    # 1. Reject non-HTTPS rpc_url
+    r1 = client.post("/wallet", json={"address": valid_addr, "rpc_url": "http://127.0.0.1:8545"})
+    assert r1.status_code == 400
+    assert "only HTTPS scheme is supported" in r1.json()["detail"]
+
+    # 2. Reject private / loopback IP address
+    r2 = client.post("/wallet", json={"address": valid_addr, "rpc_url": "https://127.0.0.1:8545"})
+    assert r2.status_code == 400
+    assert "not allowed" in r2.json()["detail"]
+
+    # 3. 502 error returns generic message without internal detail leakage
+    monkeypatch.setattr(
+        api_module,
+        "wallet_holdings",
+        lambda addr, supported, rpc: (_ for _ in ()).throw(RuntimeError("SECRET_INTERNAL_DB_TOKEN_12345")),
+    )
+    r3 = client.post("/wallet", json={"address": valid_addr})
+    assert r3.status_code == 502
+    assert r3.json()["detail"] == "Error querying on-chain wallet data."
+    assert "SECRET_INTERNAL_DB_TOKEN_12345" not in r3.json()["detail"]
