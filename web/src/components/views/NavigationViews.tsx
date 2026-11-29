@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import { computeSimpleReturns, computeEwmaAnnualizedVolatility, computeRealizedVolOfVol } from "@/lib/volatilityMetrics";
 import {
   ShieldAlert,
   Sliders,
@@ -262,6 +263,11 @@ export function MarketOverviewView({ data }: NavViewProps) {
  * 3. Volatility Analysis View
  */
 export function VolatilityAnalysisView({ data }: NavViewProps) {
+  const portfolioPrices = data.price_series?.["Portfolio"] || [];
+  const returns = useMemo(() => computeSimpleReturns(portfolioPrices), [portfolioPrices]);
+  const ewmaVol = useMemo(() => computeEwmaAnnualizedVolatility(returns), [returns]);
+  const volOfVol = useMemo(() => computeRealizedVolOfVol(returns), [returns]);
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-5">
@@ -288,17 +294,21 @@ export function VolatilityAnalysisView({ data }: NavViewProps) {
         </div>
         <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-4">
           <span className="font-mono text-[10px] uppercase text-[#9299A3]">
-            EWMA Decay Parameter (λ)
+            EWMA Volatility (λ = 0.94)
           </span>
-          <p className="mt-2 font-mono text-2xl font-bold text-[#D6B56D]">0.94</p>
-          <span className="mt-1 block text-[10px] text-[#636B75]">RiskMetrics benchmark specification</span>
+          <p className="mt-2 font-mono text-2xl font-bold text-[#D6B56D]">
+            {ewmaVol !== null ? formatPercent(ewmaVol) : formatPercent(data.volatility)}
+          </p>
+          <span className="mt-1 block text-[10px] text-[#636B75]">RiskMetrics exponential decay</span>
         </div>
         <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-4">
           <span className="font-mono text-[10px] uppercase text-[#9299A3]">
-            Volatility of Volatility (VVIX)
+            Realized Vol of Vol (21d)
           </span>
-          <p className="mt-2 font-mono text-2xl font-bold text-[#F4F2ED]">88.4</p>
-          <span className="mt-1 block text-[10px] text-[#636B75]">Kurtosis of variance swap</span>
+          <p className="mt-2 font-mono text-2xl font-bold text-[#F4F2ED]">
+            {volOfVol !== null ? formatPercent(volOfVol) : "—"}
+          </p>
+          <span className="mt-1 block text-[10px] text-[#636B75]">Rolling 21-session volatility std</span>
         </div>
       </div>
 
