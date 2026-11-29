@@ -223,6 +223,11 @@ def build_o1_rebalance_plan(
         token_in = USDC_BASE_ADDRESS if action == "BUY" else contract_addr
         token_out = contract_addr if action == "BUY" else USDC_BASE_ADDRESS
 
+        # USDC is already the quote/settlement asset for all BUY/SELL legs;
+        # emitting a USDC -> USDC self-swap fails o1 / DEX routing.
+        if tk.upper() == "USDC" or token_in.lower() == token_out.lower():
+            continue
+
         o1_terminal_url = (
             f"{O1_TERMINAL_BASE_URL}/?networkId={BASE_NETWORK_ID}"
             f"&inputCurrency={token_in}&outputCurrency={token_out}"
