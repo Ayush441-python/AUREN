@@ -208,6 +208,10 @@ def build_o1_rebalance_plan(
         if abs(delta) < 0.005:
             continue
 
+        # Skip quote currency (USDC) from emitting DEX swap orders
+        if tk.upper() == "USDC":
+            continue
+
         action = "BUY" if delta > 0 else "SELL"
         usd_amount = round(abs(delta) * portfolio_value, 2)
         meta = ticker_catalog.get(tk)
@@ -222,6 +226,8 @@ def build_o1_rebalance_plan(
 
         token_in = USDC_BASE_ADDRESS if action == "BUY" else contract_addr
         token_out = contract_addr if action == "BUY" else USDC_BASE_ADDRESS
+        if token_in.lower() == token_out.lower():
+            continue
 
         o1_terminal_url = (
             f"{O1_TERMINAL_BASE_URL}/?networkId={BASE_NETWORK_ID}"

@@ -248,5 +248,29 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
     assert len(bundle["orders"]) == len(plan["trades"])
     assert bundle["orders"][0]["erc8021BuilderCode"] == "bc_c4zqoeov"
 
+    # Verify no self-swaps (tokenIn == tokenOut) or USDC swap orders are emitted
+    for tr in plan["trades"]:
+        assert tr["ticker"].upper() != "USDC"
+        assert tr["o1_order_payload"]["tokenIn"].lower() != tr["o1_order_payload"]["tokenOut"].lower()
+    for o in bundle["orders"]:
+        assert o["ticker"].upper() != "USDC"
+        assert o["tokenIn"].lower() != o["tokenOut"].lower()
+    assert "USDC" in plan["target_weights"]
+
+
+def test_rebalance_overweight_usdc_no_self_swap():
+    res = client.post(
+        "/rebalance",
+        json={
+            "weights": {"USDC": 80, "NVDA": 20},
+            "portfolio_value": 100000.0,
+            "builder_code": "bc_c4zqoeov",
+        },
+    )
+    assert res.status_code == 200
+    plan = res.json()
+    assert all(tr["ticker"].upper() != "USDC" for tr in plan["trades"])
+    assert all(o["tokenIn"].lower() != o["tokenOut"].lower() for o in plan["o1_order_bundle"]["orders"])
+
 
 
