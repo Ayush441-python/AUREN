@@ -486,16 +486,54 @@ export function SavedPortfoliosView() {
  * 6. Settings View
  */
 export function SettingsView() {
+  const [covarianceWindow, setCovarianceWindow] = useState("252");
+  const [varConfidence, setVarConfidence] = useState("95");
+  const [riskFreeRate, setRiskFreeRate] = useState("4.25%");
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const stored = localStorage.getItem("auren_risk_settings");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.covarianceWindow) setCovarianceWindow(parsed.covarianceWindow);
+        if (parsed.varConfidence) setVarConfidence(parsed.varConfidence);
+        if (parsed.riskFreeRate) setRiskFreeRate(parsed.riskFreeRate);
+      }
+    } catch {}
+  }, []);
+
+  const handleSave = () => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(
+        "auren_risk_settings",
+        JSON.stringify({ covarianceWindow, varConfidence, riskFreeRate })
+      );
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } catch {}
+  };
+
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-5">
-        <span className="font-mono text-[9px] uppercase tracking-widest text-[#D6B56D]">
-          Configuration &amp; Engine
-        </span>
-        <h1 className="mt-1 font-sans text-xl font-bold text-[#F4F2ED]">System Preferences</h1>
-        <p className="mt-1 text-xs text-[#9299A3]">
-          Calibrate quantitative parameters, calculation windows, and visual display formatting.
-        </p>
+      <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span className="font-mono text-[9px] uppercase tracking-widest text-[#D6B56D]">
+            Configuration &amp; Engine
+          </span>
+          <h1 className="mt-1 font-sans text-xl font-bold text-[#F4F2ED]">System Preferences</h1>
+          <p className="mt-1 text-xs text-[#9299A3]">
+            Calibrate quantitative parameters, calculation windows, and visual display formatting.
+          </p>
+        </div>
+        <button
+          onClick={handleSave}
+          className="self-start sm:self-auto px-4 py-2 rounded-lg bg-[#D6B56D] hover:bg-[#c2a25d] text-black font-semibold text-xs transition flex items-center gap-2"
+        >
+          {savedNotice ? "✓ Settings Saved" : "Save Preferences"}
+        </button>
       </div>
 
       <div className="space-y-4">
@@ -509,7 +547,11 @@ export function SettingsView() {
                 <span className="font-medium text-[#F4F2ED]">Covariance Estimation Window</span>
                 <p className="text-[#636B75]">Number of trading sessions used for empirical covariance</p>
               </div>
-              <select className="rounded-md border border-[#272B33] bg-[#161A22] px-3 py-1.5 font-mono text-xs text-[#F4F2ED] focus:border-[#D6B56D]">
+              <select
+                value={covarianceWindow}
+                onChange={(e) => setCovarianceWindow(e.target.value)}
+                className="rounded-md border border-[#272B33] bg-[#161A22] px-3 py-1.5 font-mono text-xs text-[#F4F2ED] focus:border-[#D6B56D]"
+              >
                 <option value="252">252 Trading Days (1 Year)</option>
                 <option value="504">504 Trading Days (2 Years)</option>
                 <option value="126">126 Trading Days (6 Months)</option>
@@ -521,7 +563,11 @@ export function SettingsView() {
                 <span className="font-medium text-[#F4F2ED]">VaR Confidence Level</span>
                 <p className="text-[#636B75]">Standard threshold for Value at Risk and Expected Shortfall</p>
               </div>
-              <select className="rounded-md border border-[#272B33] bg-[#161A22] px-3 py-1.5 font-mono text-xs text-[#F4F2ED] focus:border-[#D6B56D]">
+              <select
+                value={varConfidence}
+                onChange={(e) => setVarConfidence(e.target.value)}
+                className="rounded-md border border-[#272B33] bg-[#161A22] px-3 py-1.5 font-mono text-xs text-[#F4F2ED] focus:border-[#D6B56D]"
+              >
                 <option value="95">95.0% Confidence</option>
                 <option value="99">99.0% Confidence</option>
                 <option value="97.5">97.5% Confidence</option>
@@ -535,7 +581,8 @@ export function SettingsView() {
               </div>
               <input
                 type="text"
-                defaultValue="4.25%"
+                value={riskFreeRate}
+                onChange={(e) => setRiskFreeRate(e.target.value)}
                 className="w-24 rounded-md border border-[#272B33] bg-[#161A22] px-3 py-1.5 font-mono text-xs text-[#F4F2ED] focus:border-[#D6B56D]"
               />
             </div>
