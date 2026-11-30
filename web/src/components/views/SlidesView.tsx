@@ -112,7 +112,7 @@ export function SlidesView({ data }: SlidesViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-secondary p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-secondary p-5 print:hidden">
         <div>
           <h1 className="font-sans text-xl font-bold tracking-tight text-primary sm:text-2xl">
             Portfolio Deck &amp; Executive Summary
@@ -127,7 +127,8 @@ export function SlidesView({ data }: SlidesViewProps) {
         </Button>
       </div>
 
-      <Panel className="relative min-h-[420px] p-6 sm:p-8">
+      {/* Screen Presentation Carousel */}
+      <Panel className="relative min-h-[420px] p-6 sm:p-8 print:hidden">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div>
             <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider text-gold">
@@ -177,6 +178,24 @@ export function SlidesView({ data }: SlidesViewProps) {
           </div>
         </div>
       </Panel>
+
+      {/* Complete Export Document for Print & PDF */}
+      <div className="hidden space-y-8 print:block">
+        {slides.map((slide, idx) => (
+          <Panel key={idx} className="p-6 sm:p-8 break-inside-avoid print:break-after-page">
+            <div className="border-b border-line pb-4">
+              <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider text-gold">
+                Slide {idx + 1} of {slides.length}
+              </span>
+              <h2 className="mt-1 font-sans text-xl font-bold text-primary">
+                {slide.title}
+              </h2>
+              <p className="text-xs text-muted">{slide.subtitle}</p>
+            </div>
+            <div className="py-6">{slide.content}</div>
+          </Panel>
+        ))}
+      </div>
     </div>
   );
 }
