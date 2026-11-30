@@ -11,7 +11,7 @@ import {
   TrendingDown,
 } from "lucide-react";
 import type { RiskAnalysis } from "@/lib/types";
-import { formatPercent } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { RiskBadge } from "@/components/ui/RiskBadge";
@@ -54,6 +54,11 @@ interface O1RebalanceResponse {
   };
   score_reduction: number;
   target_weights: Record<string, number>;
+  execution_projection?: {
+    cash_usd: number | null;
+    risk: O1RebalanceResponse["after"] | null;
+    reason: string | null;
+  };
   trades: O1TradeLeg[];
   o1_order_bundle: Record<string, unknown>;
 }
@@ -76,6 +81,7 @@ export function O1RebalanceModal({
   const [portfolioValue, setPortfolioValue] = useState(100000);
   const [plan, setPlan] = useState<O1RebalanceResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const projection = plan?.execution_projection;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -166,7 +172,7 @@ export function O1RebalanceModal({
 
               <div className="rounded-xl border border-gold/40 bg-gold/10 p-4">
                 <span className="font-mono text-[0.6rem] uppercase tracking-wider text-gold">
-                  Risk Score Reduction
+                  Target Risk Reduction
                 </span>
                 <div className="mt-2 flex items-center gap-2 font-mono text-2xl font-bold text-highlight">
                   <TrendingDown className="h-5 w-5 text-positive" />-{plan.score_reduction} pts
@@ -177,6 +183,23 @@ export function O1RebalanceModal({
                 </p>
               </div>
             </div>
+
+            {projection && (
+              <section className="rounded-lg border border-line bg-secondary/70 p-3.5">
+                <h3 className="text-sm font-semibold">After quoted orders</h3>
+                {projection.cash_usd !== null && (
+                  <p className="mt-1 text-xs text-muted">
+                    {formatCurrency(projection.cash_usd, 2)} in USDC.
+                    {projection.risk && (
+                      <> {projection.risk.top_asset} is the largest holding at{" "}
+                        {formatPercent(projection.risk.top_weight, 2)}. Risk score {projection.risk.score}/100.</>
+                    )}
+                    {" "}Assumes sales settle first, with zero fees and slippage.
+                  </p>
+                )}
+                {projection.reason && <p className="mt-1 text-xs text-muted">{projection.reason}</p>}
+              </section>
+            )}
 
             {/* Portfolio Value Sizing Input */}
             <div className="flex flex-col justify-between gap-3 rounded-lg border border-line bg-secondary/70 p-3.5 sm:flex-row sm:items-center">
@@ -265,7 +288,7 @@ export function O1RebalanceModal({
               {onApplyPortfolio && (
                 <Button variant="primary" onClick={handleApply} className="text-xs">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Apply Rebalanced Portfolio to Workstation
+                  Apply Target Portfolio to Workstation
                 </Button>
               )}
             </div>
