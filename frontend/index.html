@@ -1601,10 +1601,22 @@
       document.getElementById("corrMatrixContainer").innerHTML = html;
 
       const hpBox = document.getElementById("highPairsContainer");
-      if (!d.high_correlation_pairs || d.high_correlation_pairs.length === 0) {
+      const rawPairs = d.correlated_pairs || d.high_correlation_pairs || [];
+      const normalizedPairs = rawPairs.map(p => {
+        if (Array.isArray(p)) {
+          return { asset_a: p[0], asset_b: p[1], correlation: Number(p[2]) };
+        }
+        return {
+          asset_a: p.asset_a || p.tickerA || p.a,
+          asset_b: p.asset_b || p.tickerB || p.b,
+          correlation: Number(p.correlation ?? p.r ?? 0)
+        };
+      });
+
+      if (!normalizedPairs || normalizedPairs.length === 0) {
         hpBox.innerHTML = `<div class="rule-item" style="color:var(--positive);"><span>✓ No asset pairs exceed the r &gt; 0.70 correlation clustering threshold.</span></div>`;
       } else {
-        hpBox.innerHTML = d.high_correlation_pairs.map(p => `
+        hpBox.innerHTML = normalizedPairs.map(p => `
           <div class="rule-item">
             <span class="mono" style="font-weight:600;">${p.asset_a} ↔ ${p.asset_b}</span>
             <span class="rule-pts">r = ${p.correlation.toFixed(2)}</span>
