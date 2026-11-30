@@ -1653,10 +1653,12 @@
       const data = await res.json();
       let html = `<table class="corr-table" style="text-align:left;"><thead><tr><th>Ticker</th><th>Position Value ($)</th><th>30-Day ADV ($)</th><th>Days to Exit (10% ADV)</th></tr></thead><tbody>`;
       data.assets.forEach(a => {
+        const posVal = a.holding_value !== undefined ? a.holding_value : (a.position_value !== undefined ? a.position_value : 0);
+        const advVal = a.adv !== undefined ? a.adv : (a.adv_usd !== undefined ? a.adv_usd : 0);
         html += `<tr style="background:var(--elevated);">
           <td style="font-weight:700;color:var(--gold);">${a.ticker}</td>
-          <td>$${Number(a.position_value).toLocaleString()}</td>
-          <td>$${Math.round(a.adv_usd || 0).toLocaleString()}</td>
+          <td>$${Number(posVal).toLocaleString()}</td>
+          <td>$${Math.round(advVal).toLocaleString()}</td>
           <td style="color:var(--positive);font-weight:700;">${Number(a.days_to_exit || 0).toFixed(4)} days</td>
         </tr>`;
       });

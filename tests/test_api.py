@@ -59,6 +59,28 @@ def test_liquidity_valid():
     assert "assets" in data
     assert len(data["assets"]) == 2
     assert "max_days_to_exit" in data
+    for asset in data["assets"]:
+        assert "holding_value" in asset and isinstance(asset["holding_value"], (int, float))
+        assert "adv" in asset
+
+
+def test_classic_liquidity_frontend_bindings_match_api():
+    """Verify frontend/index.html maps holding_value and adv returned by /liquidity
+    without producing $NaN or $0 due to mismatched field names (fixes #500)."""
+    from pathlib import Path
+    html_path = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+    assert html_path.exists(), "frontend/index.html must exist"
+    content = html_path.read_text(encoding="utf-8")
+
+    start = content.find("async function runLiquidityAnalysis()")
+    assert start != -1, "runLiquidityAnalysis function must be defined in frontend"
+    end = content.find("function renderDeterministicBrief()", start)
+    func_body = content[start:end]
+
+    assert "holding_value" in func_body, "runLiquidityAnalysis must read holding_value"
+    assert "adv" in func_body, "runLiquidityAnalysis must read adv"
+    assert "Number(a.position_value)" not in func_body, "position_value should not be read without fallback"
+    assert "a.adv_usd || 0" not in func_body, "adv_usd should not be read without fallback"
 
 def test_wallet_invalid_address():
     response = client.post("/wallet", json={"address": "invalid_address"})
