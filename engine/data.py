@@ -1,6 +1,7 @@
 import pathlib
 import threading
 import time
+from typing import Any
 
 import pandas as pd
 
@@ -79,26 +80,67 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
     return cached[[t for t in tickers if t in cached.columns]]
 
 
+class PriceTimestamp(str):
+    """Timestamp string that also exposes ticker-specific observation timestamps."""
+
+    def __new__(cls, default_ts: str, by_ticker: dict[str, str] | None = None):
+        obj = str.__new__(cls, default_ts)
+        obj._by_ticker = by_ticker or {}
+        return obj
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._by_ticker.get(key, str(self) if default is None else default)
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, str) and key in self._by_ticker:
+            return self._by_ticker[key]
+        return super().__getitem__(key)
+
+
 def get_latest_prices(tickers: list[str]) -> tuple[dict[str, float], str | None]:
     """Return latest known market prices from the pricing engine cache with ISO timestamp."""
     if not tickers:
         return {}, None
-    df = _cached(CACHE, list(dict.fromkeys(tickers)))
+    clean_tickers = list(dict.fromkeys(tickers))
+    df = _cached(CACHE, clean_tickers)
     if df.empty:
         return {}, None
-    filled = df.ffill()
-    last_row = filled.iloc[-1]
-    last_date = filled.index[-1]
-    ts = (
-        f"{last_date.strftime('%Y-%m-%d')}T21:00:00Z"
-        if hasattr(last_date, "strftime")
-        else str(last_date)
-    )
+
     prices: dict[str, float] = {}
-    for t in tickers:
-        if t in last_row and pd.notna(last_row[t]) and float(last_row[t]) > 0:
-            prices[t] = round(float(last_row[t]), 4)
-    return prices, ts
+    timestamps: dict[str, str] = {}
+    latest_dt = None
+
+    for t in clean_tickers:
+        if t in df.columns:
+            series = df[t].dropna()
+            if not series.empty:
+                last_val = series.iloc[-1]
+                if pd.notna(last_val) and float(last_val) > 0:
+                    prices[t] = round(float(last_val), 4)
+                    last_idx = series.index[-1]
+                    ts_str = (
+                        f"{last_idx.strftime('%Y-%m-%d')}T21:00:00Z"
+                        if hasattr(last_idx, "strftime")
+                        else f"{str(last_idx)[:10]}T21:00:00Z"
+                    )
+                    timestamps[t] = ts_str
+                    if latest_dt is None or last_idx > latest_dt:
+                        latest_dt = last_idx
+
+    if not prices:
+        return {}, None
+
+    if len(clean_tickers) == 1:
+        default_ts = timestamps.get(clean_tickers[0])
+    else:
+        default_ts = (
+            f"{latest_dt.strftime('%Y-%m-%d')}T21:00:00Z"
+            if latest_dt and hasattr(latest_dt, "strftime")
+            else (f"{str(latest_dt)[:10]}T21:00:00Z" if latest_dt else None)
+        )
+
+    ts_result = PriceTimestamp(default_ts, timestamps) if default_ts else None
+    return prices, ts_result
 
 
 def _load(field: str, tickers: list[str], period: str,
