@@ -6,6 +6,7 @@ import logging
 import os
 import pathlib
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pandas as pd
@@ -14,6 +15,54 @@ import requests
 from engine.data import get_latest_prices
 
 logger = logging.getLogger("auren-wallet")
+
+
+def _as_of(value: Any) -> Optional[datetime]:
+    """Parse an ISO-8601 timestamp into a tz-aware UTC datetime (None if unusable)."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def select_price(
+    ticker: str,
+    token: Dict[str, Any],
+    live_prices: Dict[str, float],
+    live_as_of: Optional[str],
+) -> Tuple[float, Optional[str], str]:
+    """Choose between the market-cache quote and the tokenized-stock catalog NAV.
+
+    The cache quote can be a *synthetic proxy* (a fixed reference price attached to
+    another asset's series), while the catalog NAV is an observed issuer price that
+    carries its own timestamp. The freshest dated source wins, so a stale proxy can
+    never outrank a newer NAV. Ties keep the legacy market-cache behaviour.
+
+    Returns (price, as_of, source) where source is "market_cache", "catalog_nav"
+    or "missing".
+    """
+    market = live_prices.get(ticker)
+    nav = token.get("nav_price")
+    market_as_of = live_as_of or None
+    nav_as_of = token.get("nav_price_updated_at") or None
+
+    if nav is None:
+        if market is None:
+            return 0.0, market_as_of, "missing"
+        return float(market), market_as_of, "market_cache"
+    if market is None:
+        return float(nav), nav_as_of, "catalog_nav"
+
+    nav_dt = _as_of(nav_as_of)
+    market_dt = _as_of(market_as_of)
+    if nav_dt is not None and (market_dt is None or nav_dt > market_dt):
+        return float(nav), nav_as_of, "catalog_nav"
+    return float(market), market_as_of, "market_cache"
 
 API_URL = "https://api.coinbase.com/v1/tokenized-stocks"
 TOKEN_CACHE_FILE = pathlib.Path(__file__).parent.parent / "data" / "tokenized_stocks.json"
@@ -256,8 +305,8 @@ def wallet_holdings(
             continue
         symbol = t.get("symbol", "?")
         ticker = t.get("ticker") or underlying_ticker(symbol)
-        # Prefer dynamic cached price from pricing engine, falling back to token nav_price
-        price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
+        # Prefer the freshest dated source: catalog NAV beats a stale market proxy
+        price, price_as_of, price_source = select_price(ticker, t, live_prices, price_ts)
         multiplier = float(t.get("multiplier") or 1.0)
         shares = round(amount * multiplier, 6)
         rows.append(
@@ -270,7 +319,8 @@ def wallet_holdings(
                 "price": price,
                 "value": round(shares * price, 2),
                 "supported": ticker in supported,
-                "nav_updated": price_ts or t.get("nav_price_updated_at"),
+                "nav_updated": price_as_of,
+                "price_source": price_source,
             }
         )
 
@@ -289,6 +339,7 @@ def wallet_holdings(
                 "value": round(eth_balance * eth_price, 2),
                 "supported": "ETH-USD" in supported,
                 "nav_updated": price_ts,
+                "price_source": "market_cache",
             }
         )
 
