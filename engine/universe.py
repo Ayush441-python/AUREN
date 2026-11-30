@@ -211,8 +211,17 @@ def classify_and_register_ticker(ticker: str) -> Tuple[str, str]:
             if sec:
                 sector = ind or sec
                 sec_lower = sec.lower()
-                ind_lower = str(ind).lower()
-                if "semiconductor" in ind_lower or "chip" in ind_lower:
+                ind_lower = str(ind).lower() if ind else ""
+                if "semiconductor" in ind_lower and "equipment" in ind_lower:
+                    # Runtime metadata (e.g. KLAC: "Semiconductor Equipment &
+                    # Materials") must use the same canonical label as the
+                    # pre-seeded equipment tickers (AMAT, ASML, LRCX) so the
+                    # chip-selloff scenario shock keyed on "Semiconductor
+                    # Equipment" reaches every equipment position, whether the
+                    # ticker is pre-seeded or registered at runtime.
+                    sector = "Semiconductor Equipment"
+                    group = "AI & Semiconductors"
+                elif "semiconductor" in ind_lower or "chip" in ind_lower:
                     group = "AI & Semiconductors"
                 elif "technology" in sec_lower or "software" in sec_lower:
                     group = "Big Tech"

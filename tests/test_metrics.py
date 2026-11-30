@@ -9,7 +9,7 @@ from engine.metrics import (
     sector_exposure,
 )
 from engine.score import risk_score
-from engine.stress import stress
+from engine.stress import SCENARIOS, shock_for, stress
 
 
 def test_equal_weights_effective_assets():
@@ -73,3 +73,44 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_runtime_registered_equipment_ticker_gets_chip_selloff_shock(monkeypatch):
+    # Issue #401: an equipment ticker registered at runtime from a successful
+    # yfinance metadata lookup (KLAC reports industry "Semiconductor Equipment &
+    # Materials") must receive the chip-selloff equipment shock exactly like the
+    # pre-seeded equipment ticker AMAT, so the portfolio shock equals the sum of
+    # the per-ticker shocks (-18.75%, not -6.25%).
+    import sys
+    import types
+
+    class _FakeTicker:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        @property
+        def info(self):
+            return {"sector": "Technology", "industry": "Semiconductor Equipment & Materials"}
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=_FakeTicker))
+
+    from engine import universe
+    try:
+        sector, group = universe.classify_and_register_ticker("KLAC")
+        assert sector == "Semiconductor Equipment"
+        assert universe.SECTORS["KLAC"] == "Semiconductor Equipment"
+        assert group == "AI & Semiconductors"
+
+        shocks = SCENARIOS["Chip selloff (semis fall 25%)"]
+        assert shock_for("KLAC", shocks) == pytest.approx(-0.25)
+        assert shock_for("AMAT", shocks) == pytest.approx(-0.25)
+
+        w = pd.Series([0.5, 0.25, 0.25], index=["KLAC", "AMAT", "MSFT"])
+        expected = (0.5 * shock_for("KLAC", shocks)
+                    + 0.25 * shock_for("AMAT", shocks)
+                    + 0.25 * shock_for("MSFT", shocks))
+        assert stress(w, shocks) == pytest.approx(-0.1875)
+        assert stress(w, shocks) == pytest.approx(expected)
+    finally:
+        universe.SECTORS.pop("KLAC", None)
+        universe.GROUPS.pop("KLAC", None)
