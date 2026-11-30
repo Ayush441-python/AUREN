@@ -1,6 +1,8 @@
+import math
 import pathlib
 import threading
 import time
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -53,12 +55,13 @@ _SYNTHETIC_PROXIES: dict[str, tuple[str, float, float]] = {
 }
 
 
-def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
+def _cached_with_sources(path: pathlib.Path, tickers: list[str]) -> tuple[pd.DataFrame, set[str]]:
     try:
         cached = pd.read_csv(path, index_col=0, parse_dates=True)
     except FileNotFoundError:
-        return pd.DataFrame()
+        return pd.DataFrame(), set()
 
+    observed = set(cached.columns)
     is_vol = path == VOL_CACHE
     for t in tickers:
         if t in cached.columns:
@@ -76,29 +79,49 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
                 last_val = float(synth.iloc[-1]) if len(synth) > 0 else 1.0
                 cached[t] = (synth / (last_val if last_val > 0 else 1.0)) * target_price
 
-    return cached[[t for t in tickers if t in cached.columns]]
+    selected = [t for t in tickers if t in cached.columns]
+    return cached[selected], set(selected) - observed
+
+
+def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
+    frame, _ = _cached_with_sources(path, tickers)
+    return frame
+
+
+class CachedQuote(NamedTuple):
+    price: float
+    as_of: str
+    estimated: bool
+
+
+def _close_timestamp(day) -> str:
+    return f"{day:%Y-%m-%d}T21:00:00Z" if hasattr(day, "strftime") else str(day)
+
+
+def get_latest_quotes(tickers: list[str]) -> tuple[dict[str, CachedQuote], str | None]:
+    """Return each ticker's last quote and its origin, plus the cache snapshot date."""
+    if not tickers:
+        return {}, None
+    df, estimates = _cached_with_sources(CACHE, list(dict.fromkeys(tickers)))
+    if df.empty:
+        return {}, None
+    quotes = {}
+    for ticker, series in df.items():
+        values = series.dropna()
+        if values.empty:
+            continue
+        price = float(values.iloc[-1])
+        if math.isfinite(price) and price > 0:
+            quotes[ticker] = CachedQuote(
+                price, _close_timestamp(values.index[-1]), ticker in estimates
+            )
+    return quotes, _close_timestamp(df.index[-1])
 
 
 def get_latest_prices(tickers: list[str]) -> tuple[dict[str, float], str | None]:
-    """Return latest known market prices from the pricing engine cache with ISO timestamp."""
-    if not tickers:
-        return {}, None
-    df = _cached(CACHE, list(dict.fromkeys(tickers)))
-    if df.empty:
-        return {}, None
-    filled = df.ffill()
-    last_row = filled.iloc[-1]
-    last_date = filled.index[-1]
-    ts = (
-        f"{last_date.strftime('%Y-%m-%d')}T21:00:00Z"
-        if hasattr(last_date, "strftime")
-        else str(last_date)
-    )
-    prices: dict[str, float] = {}
-    for t in tickers:
-        if t in last_row and pd.notna(last_row[t]) and float(last_row[t]) > 0:
-            prices[t] = round(float(last_row[t]), 4)
-    return prices, ts
+    """Return latest prices rounded to four decimals and the cache snapshot timestamp."""
+    quotes, snapshot = get_latest_quotes(tickers)
+    return {t: round(q.price, 4) for t, q in quotes.items()}, snapshot
 
 
 def _load(field: str, tickers: list[str], period: str,

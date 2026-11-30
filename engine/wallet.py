@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import pathlib
 import re
@@ -11,7 +12,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import pandas as pd
 import requests
 
-from engine.data import get_latest_prices
+from engine.data import CachedQuote, get_latest_quotes
 
 logger = logging.getLogger("auren-wallet")
 
@@ -224,6 +225,34 @@ def token_balances(
     return out
 
 
+def _positive_number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
+
+
+def _wallet_price(
+    token: dict, multiplier: float, quote: CachedQuote | None
+) -> tuple[float, str | None]:
+    """Return a price per underlying share and its own observation timestamp."""
+    nav = _positive_number(token.get("nav_price"))
+    updated = token.get("nav_price_updated_at")
+    nav_time = pd.to_datetime(updated, utc=True, errors="coerce")
+    if quote is not None:
+        if nav is None or pd.isna(nav_time):
+            return quote.price, None if quote.estimated else quote.as_of
+        if not quote.estimated:
+            close_time = pd.to_datetime(quote.as_of, utc=True, errors="coerce")
+            if close_time > nav_time:
+                return quote.price, quote.as_of
+    if nav is None:
+        return 0.0, None
+    # Coinbase's B20 NAV includes the multiplier and is denominated per raw token.
+    return nav / multiplier, updated if pd.notna(nav_time) else None
+
+
 def wallet_holdings(
     wallet: str, supported: Set[str], rpc_url: Optional[str] = None
 ) -> Dict[str, Any]:
@@ -246,7 +275,7 @@ def wallet_holdings(
             if tk:
                 needed_tickers.append(tk)
 
-    live_prices, price_ts = get_latest_prices(needed_tickers)
+    quotes, _ = get_latest_quotes(needed_tickers)
 
     rows: List[Dict[str, Any]] = []
 
@@ -256,28 +285,28 @@ def wallet_holdings(
             continue
         symbol = t.get("symbol", "?")
         ticker = t.get("ticker") or underlying_ticker(symbol)
-        # Prefer dynamic cached price from pricing engine, falling back to token nav_price
-        price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
-        multiplier = float(t.get("multiplier") or 1.0)
-        shares = round(amount * multiplier, 6)
+        multiplier = _positive_number(t.get("multiplier")) or 1.0
+        price, as_of = _wallet_price(t, multiplier, quotes.get(ticker))
+        shares = amount * multiplier
         rows.append(
             {
                 "token": symbol,
                 "ticker": ticker,
                 "address": addr,
                 "tokens": round(amount, 6),
-                "shares": shares,
+                "shares": round(shares, 6),
                 "price": price,
                 "value": round(shares * price, 2),
                 "supported": ticker in supported,
-                "nav_updated": price_ts or t.get("nav_price_updated_at"),
+                "nav_updated": as_of,
             }
         )
 
     # Check native ETH balance with dynamic cached price from pricing engine
     eth_balance = get_native_eth_balance(wallet, rpc_pool)
     if eth_balance >= 0.0005:  # meaningful dust threshold
-        eth_price = float(live_prices.get("ETH-USD") or 1850.0)
+        eth_quote = quotes.get("ETH-USD")
+        eth_price = eth_quote.price if eth_quote else 1850.0
         rows.append(
             {
                 "token": "ETH",
@@ -288,7 +317,7 @@ def wallet_holdings(
                 "price": eth_price,
                 "value": round(eth_balance * eth_price, 2),
                 "supported": "ETH-USD" in supported,
-                "nav_updated": price_ts,
+                "nav_updated": eth_quote.as_of if eth_quote else None,
             }
         )
 

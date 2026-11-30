@@ -104,7 +104,60 @@ def test_wallet_with_native_eth_and_cbbtc(monkeypatch):
     assert "BTC-USD" in data["portfolio"]
 
 
-def test_b20_multiplier_and_dynamic_pricing(monkeypatch):
+@pytest.mark.parametrize(
+    "mstr_closes,multiplier,nav_date,expected_price,expected_date",
+    [
+        # A dated issuer NAV is an observation even if the proxy series extends later.
+        (None, 1.0, "2026-11-27T20:02:02Z", 81.54, "2026-11-27T20:02:02Z"),
+        # Another ticker's newer close must not advance MSTR's own observation date.
+        ((70, ""), 2.0, "2026-11-27T20:02:02Z", 40.77, "2026-11-27T20:02:02Z"),
+        # A newer observed share price still wins and is multiplied exactly once.
+        (("", 46), 2.0, "2026-11-27T20:02:02Z", 46.0, "2026-11-30T21:00:00Z"),
+        ((70, ""), 2.0, None, 70.0, "2026-11-17T21:00:00Z"),
+        (None, 1.0, None, 385.0, None),
+    ],
+)
+def test_wallet_selects_dated_b20_price(
+    tmp_path, monkeypatch, mstr_closes, multiplier, nav_date, expected_price, expected_date
+):
+    import engine.data as market
+    import engine.wallet as wallet
+
+    prices = tmp_path / "prices.csv"
+    header = "Date,BTC-USD" + (",MSTR" if mstr_closes else "")
+    rows = ["2026-11-17,90000", "2026-11-30,91000"]
+    if mstr_closes:
+        rows = [f"{row},{close}" for row, close in zip(rows, mstr_closes)]
+    prices.write_text("\n".join([header, *rows]), encoding="utf-8")
+    monkeypatch.setattr(market, "CACHE", prices)
+
+    token = {
+        "symbol": "MSTRc",
+        "contract_address": "0xb2000000000000000000004884b426556b92883d",
+        "decimals": 8,
+        "nav_price": 81.54,
+        "nav_price_updated_at": nav_date,
+        "multiplier": multiplier,
+    }
+    usdc = next(t for t in wallet.KNOWN_BASE_TOKENS if t["symbol"] == "USDC")
+    balances = {token["contract_address"]: 1.0, usdc["contract_address"]: 200.0}
+    monkeypatch.setattr(wallet, "list_tokenized_stocks", lambda: [token])
+    monkeypatch.setattr(wallet, "token_balances", lambda *args, **kwargs: balances)
+    monkeypatch.setattr(wallet, "get_native_eth_balance", lambda *args: 0.0)
+
+    response = client.post("/wallet", json={"address": "0x" + "1" * 40})
+    assert response.status_code == 200
+    body = response.json()
+    holding = next(row for row in body["holdings"] if row["token"] == "MSTRc")
+    assert (holding["price"], holding["nav_updated"]) == (expected_price, expected_date)
+    expected_value = expected_price * multiplier
+    assert holding["value"] == pytest.approx(expected_value)
+    assert body["total_value"] == pytest.approx(200 + expected_value)
+    assert body["portfolio"]["MSTR"] == round(expected_value / (200 + expected_value), 6)
+
+
+def test_b20_multiplier_and_dynamic_pricing(monkeypatch, tmp_path):
+    import engine.data as market
     import engine.wallet as wallet_mod
 
     test_token = {
@@ -123,11 +176,9 @@ def test_b20_multiplier_and_dynamic_pricing(monkeypatch):
         lambda w, t, rpc_url=None: {"0xb20000000000000000000078ee7ce2fe4908108c": 4.0},
     )
     monkeypatch.setattr(wallet_mod, "get_native_eth_balance", lambda w, rpcs=None: 1.0)
-    monkeypatch.setattr(
-        wallet_mod,
-        "get_latest_prices",
-        lambda tickers: ({"NVDA": 160.0, "ETH-USD": 2000.0}, "2026-11-17T21:00:00Z"),
-    )
+    prices = tmp_path / "prices.csv"
+    prices.write_text("Date,NVDA,ETH-USD\n2026-11-17,160,2000\n", encoding="utf-8")
+    monkeypatch.setattr(market, "CACHE", prices)
 
     info = wallet_mod.wallet_holdings("0x" + "2" * 40, set(SECTORS))
     rows = {r["token"]: r for r in info["rows"]}
