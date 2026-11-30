@@ -249,4 +249,25 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
     assert bundle["orders"][0]["erc8021BuilderCode"] == "bc_c4zqoeov"
 
 
+def test_rebalance_exports_orders_in_displayed_funding_order(monkeypatch):
+    import pandas as pd
+
+    dates = pd.bdate_range("2025-01-01", periods=80)
+    prices = pd.DataFrame(
+        {"AAPL": range(100, 180), "NVDA": range(200, 280), "USDC": 1.0, "GLD": range(80, 160)},
+        index=dates,
+    )
+    monkeypatch.setattr("backend.app.main.load_prices", lambda tickers, period: prices[tickers])
+    monkeypatch.setattr("engine.o1_exchange.fetch_o1_alpha_tokens", lambda network_id: {"tokens": []})
+
+    response = client.post("/rebalance", json={"weights": {"NVDA": 90, "AAPL": 10}, "portfolio_value": 10000})
+
+    assert response.status_code == 200
+    plan = response.json()
+    trades = plan["trades"]
+    assert (trades[0]["action"], trades[0]["ticker"]) == ("SELL", "NVDA")
+    assert any(trade["action"] == "BUY" and trade["ticker"] == "AAPL" for trade in trades)
+    assert plan["o1_order_bundle"]["orders"] == [trade["o1_order_payload"] for trade in trades]
+
+
 
