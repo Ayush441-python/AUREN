@@ -38,6 +38,22 @@ def test_risk_valid():
     assert "volatility" in data
     assert "sector_exposure" in data
     assert "stress" in data
+    assert "correlated_pairs" in data
+    assert "high_correlation_pairs" in data
+
+
+def test_high_correlation_pairs_structure_and_alignment():
+    response = client.post("/risk", json={"weights": {"COIN": 40, "BTC-USD": 30, "ETH-USD": 30}})
+    assert response.status_code == 200
+    data = response.json()
+    assert isinstance(data["correlated_pairs"], list)
+    assert isinstance(data["high_correlation_pairs"], list)
+    assert len(data["correlated_pairs"]) == len(data["high_correlation_pairs"])
+    if data["high_correlation_pairs"]:
+        first = data["high_correlation_pairs"][0]
+        assert "asset_a" in first
+        assert "asset_b" in first
+        assert "correlation" in first
 
 def test_risk_invalid_ticker():
     response = client.post("/risk", json={"weights": {"INVALID_TICKER_XYZ": 100}})
