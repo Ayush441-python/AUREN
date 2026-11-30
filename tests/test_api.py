@@ -107,3 +107,34 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_o1_alpha_tokens_network_isolation(monkeypatch):
+    """Non-Base network requests should not leak the Base Mainnet catalog,
+    and should return an empty list or clean indicator if upstream is unavailable."""
+    from unittest.mock import Mock
+    import requests
+    from engine.o1_exchange import fetch_o1_alpha_tokens
+
+    # 1. Non-Base network with 503 upstream: returns empty list with upstream_unavailable, NOT Base catalog
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: Mock(status_code=503))
+    res_eth = fetch_o1_alpha_tokens(network_id=1)
+    assert res_eth["source"] == "upstream_unavailable"
+    assert res_eth["count"] == 0
+    assert res_eth["tokens"] == []
+
+    # 2. Base network with 503 upstream: retains verified Base catalog fallback
+    res_base = fetch_o1_alpha_tokens(network_id=8453)
+    assert res_base["source"] == "verified_base_8453_fallback"
+    assert res_base["count"] >= 15
+
+    # 3. Non-Base network with upstream tokens: does NOT append Base catalog or tag as Base assets
+    dummy_addr = "0x" + "2" * 40
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: Mock(status_code=200, json=lambda: [dummy_addr]))
+    res_custom = fetch_o1_alpha_tokens(network_id=10)
+    assert res_custom["source"] == "live_o1_api"
+    assert res_custom["count"] == 1
+    assert res_custom["tokens"][0]["contract_address"] == dummy_addr
+    assert res_custom["tokens"][0]["auren_supported"] is False
+    assert res_custom["tokens"][0]["name"] == "Chain 10 Alpha Asset"
+
