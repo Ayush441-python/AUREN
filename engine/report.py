@@ -103,18 +103,43 @@ def _numbers(text: str) -> list[float]:
     return [float(m.replace(",", "")) for m in NUM.findall(text)]
 
 
+BPS_PATTERN = re.compile(r"(?P<val>\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:basis\s+points?|bps\b)", re.IGNORECASE)
+PCT_PATTERN = re.compile(r"(?P<val>\d+(?:,\d{3})*(?:\.\d+)?)\s*%", re.IGNORECASE)
+
+
 def unverified_numbers(report: str, metrics: dict) -> list[float]:
     """Numbers in the report that do not appear in the metrics JSON.
-    Fractions count as matching their percentage (0.34 matches 34).
-    Small whole numbers (1-10) and 100 are ignored."""
-    allowed = set()
-    for v in _numbers(json.dumps(metrics, default=str)):
-        allowed.add(v)
-        allowed.add(v * 100)
+    Fractions count as matching their percentage (0.25 matches 25%)
+    and basis points (0.25 matches 2,500 basis points).
+    Small whole numbers (1-10) and 100 are ignored unless explicitly tagged with units."""
+    raw_nums = _numbers(json.dumps(metrics, default=str))
+    allowed_raw = set(raw_nums)
+    allowed_pct = {v * 100 for v in raw_nums}
+    allowed_bps = {v * 10000 for v in raw_nums}
+
+    bps_starts = {m.start(): float(m.group("val").replace(",", "")) for m in BPS_PATTERN.finditer(report)}
+    pct_starts = {m.start(): float(m.group("val").replace(",", "")) for m in PCT_PATTERN.finditer(report)}
+
     bad = []
-    for v in _numbers(report):
-        if v == int(v) and (v <= 10 or v == 100):
+    for m in NUM.finditer(report):
+        val = float(m.group().replace(",", ""))
+        start = m.start()
+
+        is_bps = start in bps_starts
+        is_pct = start in pct_starts
+
+        if val == int(val) and (val <= 10 or val == 100) and not is_bps and not is_pct:
             continue
-        if not any(abs(v - a) <= 0.51 for a in allowed):
-            bad.append(v)
+
+        if is_bps:
+            if not any(abs(val - a) <= 0.51 for a in allowed_bps):
+                bad.append(val)
+        elif is_pct:
+            if not any(abs(val - a) <= 0.51 for a in allowed_pct):
+                bad.append(val)
+        else:
+            allowed = allowed_raw | allowed_pct
+            if not any(abs(val - a) <= 0.51 for a in allowed):
+                bad.append(val)
+
     return bad
