@@ -158,6 +158,23 @@ def test_known_base_tokens_and_risk_for_base_ecosystem():
     assert round(sum(data["normalized_weights"].values()), 2) == 1.0
 
 
+def test_stablecoin_usdc_is_deterministic_and_cash_like():
+    """Raw 'USDC' must never hit Yahoo where it is US Data Corp stock."""
+    risk_res = client.post("/risk", json={"weights": {"USDC": 100}})
+    assert risk_res.status_code == 200
+    risk_data = risk_res.json()
+    assert risk_data["volatility"] == 0.0
+    assert risk_data["score"] == 50
+
+    liq_res = client.post(
+        "/liquidity",
+        json={"portfolio_value": 100000, "weights": {"USDC": 100}},
+    )
+    assert liq_res.status_code == 200
+    liq_data = liq_res.json()
+    assert liq_data["assets"][0]["adv"] == 5_000_000_000.0
+
+
 def test_erc8021_builder_code_encoding_and_decoding():
     from engine.wallet import (
         encode_erc8021_suffix,
