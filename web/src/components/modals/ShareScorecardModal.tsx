@@ -242,6 +242,12 @@ export function ShareScorecardModal({
       archetype: archetype.title,
       theme: themeId,
     });
+    if (data.normalized_weights && Object.keys(data.normalized_weights).length > 0) {
+      const weightsStr = Object.entries(data.normalized_weights)
+        .map(([ticker, weight]) => `${ticker}:${Number(weight).toFixed(4)}`)
+        .join(",");
+      params.set("weights", weightsStr);
+    }
     return `${origin}/dashboard?${params.toString()}`;
   };
 

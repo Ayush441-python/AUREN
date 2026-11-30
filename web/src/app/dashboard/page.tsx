@@ -48,6 +48,24 @@ function parseTab(value: string | string[] | undefined): NavItemKey {
   return "overview";
 }
 
+function parseWeights(value: string | string[] | undefined): Record<string, number> | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const weights: Record<string, number> = {};
+  const pairs = value.split(",");
+  for (const pair of pairs) {
+    const [ticker, weightStr] = pair.split(":");
+    if (ticker && weightStr) {
+      const w = parseFloat(weightStr);
+      if (!isNaN(w) && w > 0) {
+        weights[ticker.trim()] = w;
+      }
+    }
+  }
+  const total = Object.values(weights).reduce((sum, v) => sum + v, 0);
+  if (total <= 0) return undefined;
+  return Object.fromEntries(Object.entries(weights).map(([k, v]) => [k, v / total]));
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -60,6 +78,7 @@ export default async function DashboardPage({
       initialTab={parseTab(params.tab)}
       openBuilder={params.new === "1"}
       portfolioId={typeof params.portfolio === "string" ? params.portfolio : undefined}
+      initialWeights={parseWeights(params.weights)}
     />
   );
 }
