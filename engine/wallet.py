@@ -331,18 +331,17 @@ BUILDER_CODE_PATTERN = re.compile(r"^[a-z0-9_]+$")
 
 
 def validate_builder_code(builder_code: str) -> str:
-    clean_code = builder_code.strip()
-    if not clean_code:
+    if builder_code == "":
         return ""
     try:
-        code_bytes = clean_code.encode("ascii")
+        code_bytes = builder_code.encode("ascii")
     except UnicodeEncodeError as error:
         raise ValueError("Builder code must contain only 7-bit ASCII characters") from error
     if len(code_bytes) > BUILDER_CODE_MAX_BYTES:
         raise ValueError(f"Builder code exceeds {BUILDER_CODE_MAX_BYTES} bytes")
-    if not BUILDER_CODE_PATTERN.fullmatch(clean_code):
+    if not BUILDER_CODE_PATTERN.fullmatch(builder_code):
         raise ValueError("Builder code may contain only lowercase letters, numbers, and underscores")
-    return clean_code
+    return builder_code
 
 
 def encode_erc8021_suffix(builder_code: str) -> str:

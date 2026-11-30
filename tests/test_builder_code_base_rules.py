@@ -7,7 +7,10 @@ from engine.wallet import encode_erc8021_suffix
 client = TestClient(app)
 
 
-@pytest.mark.parametrize("builder_code", ["a" * 33, "BC_AUREN", "bc-auren", "bc_auren,other"])
+@pytest.mark.parametrize(
+    "builder_code",
+    ["a" * 33, "BC_AUREN", "bc-auren", "bc_auren,other", " bc_auren", "bc_auren ", " "],
+)
 def test_encoder_rejects_codes_invalid_for_base_builder_codes(builder_code):
     with pytest.raises(ValueError):
         encode_erc8021_suffix(builder_code)
@@ -28,7 +31,10 @@ def test_empty_builder_code_still_omits_suffix():
     assert encode_erc8021_suffix("") == ""
 
 
-@pytest.mark.parametrize("builder_code", ["a" * 33, "BC_AUREN", "bc_auren,other"])
+@pytest.mark.parametrize(
+    "builder_code",
+    ["a" * 33, "BC_AUREN", "bc_auren,other", " bc_auren", "bc_auren ", " "],
+)
 def test_attest_encode_returns_422_for_invalid_builder_codes(builder_code):
     response = client.post(
         "/attest/encode",
