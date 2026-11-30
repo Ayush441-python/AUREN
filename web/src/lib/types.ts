@@ -47,7 +47,8 @@ export interface LiquidityAsset {
 export interface LiquidityAnalysis {
   portfolio_value: number;
   adv_participation: number;
-  max_days_to_exit: number;
+  max_days_to_exit: number | null;
+  untradable_holdings_present?: boolean;
   assets: LiquidityAsset[];
 }
 

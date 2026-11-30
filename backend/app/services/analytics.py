@@ -231,12 +231,20 @@ def compute_portfolio_liquidity(
             "days_to_exit": round(days_t, 2) if finite(days_t) else None,
         })
 
-    max_days = max((r["days_to_exit"] for r in results if r["days_to_exit"] is not None), default=0.0)
+    has_untradable = any(
+        r["holding_value"] > 0 and r["days_to_exit"] is None
+        for r in results
+    )
+    if has_untradable:
+        max_days = None
+    else:
+        max_days = max((r["days_to_exit"] for r in results if r["days_to_exit"] is not None), default=0.0)
 
     return json_safe({
         "portfolio_value": portfolio_value,
         "adv_participation": adv_participation,
         "max_days_to_exit": max_days,
+        "untradable_holdings_present": has_untradable,
         "assets": results,
     })
 
