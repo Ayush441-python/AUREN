@@ -1,5 +1,7 @@
 from typing import Any, Dict, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from engine.wallet import validate_builder_code
 
 PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
 
@@ -71,6 +73,11 @@ class AttestEncodeRequest(BaseModel):
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
 
+    @field_validator("builder_code")
+    @classmethod
+    def validate_builder_code_field(cls, value: str) -> str:
+        return validate_builder_code(value)
+
 
 class AttestDecodeRequest(BaseModel):
     calldata: str = Field(..., description="Hex transaction calldata (0x...) from Base Mainnet")
@@ -96,4 +103,9 @@ class RebalanceRequest(BaseModel):
         default="bc_auren",
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
+
+    @field_validator("builder_code")
+    @classmethod
+    def validate_builder_code_field(cls, value: str) -> str:
+        return validate_builder_code(value)
 
