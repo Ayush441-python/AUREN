@@ -60,9 +60,9 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
     if not isinstance(network_id, int) or isinstance(network_id, bool) or network_id <= 0:
         raise ValueError("networkId must be a positive integer")
 
-    catalog = _build_contract_catalog()
+    catalog = _build_contract_catalog() if network_id == BASE_NETWORK_ID else {}
     raw_addresses: List[str] = []
-    source = "live_o1_api"
+    source = "o1_api_unavailable"
 
     try:
         r = requests.get(
@@ -73,11 +73,12 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
         if r.status_code == 200:
             data = r.json()
             if isinstance(data, list):
+                source = "live_o1_api"
                 raw_addresses = [str(a).lower() for a in data if isinstance(a, str)]
     except Exception as e:
-        logger.info(f"o1 Alpha Token API unreachable ({e}); using verified Base 8453 registry fallback.")
+        logger.info("o1 Alpha Token API unavailable for network %s: %s", network_id, e)
 
-    if not raw_addresses:
+    if not raw_addresses and catalog:
         source = "verified_base_8453_fallback"
         raw_addresses = list(catalog.keys())
 
@@ -104,9 +105,9 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
                 "contract_address": addr,
                 "symbol": meta["symbol"] if meta else f"TOKEN_{addr[:6]}",
                 "ticker": meta["ticker"] if meta else None,
-                "name": meta["name"] if meta else "Base Alpha Asset",
+                "name": meta["name"] if meta else ("Base Alpha Asset" if network_id == BASE_NETWORK_ID else "Alpha Asset"),
                 "decimals": meta["decimals"] if meta else 18,
-                "is_b20_stock": meta["is_b20_stock"] if meta else addr.startswith("0xb20"),
+                "is_b20_stock": meta["is_b20_stock"] if meta else network_id == BASE_NETWORK_ID and addr.startswith("0xb20"),
                 "auren_supported": meta is not None,
                 "o1_terminal_url": f"{O1_TERMINAL_BASE_URL}/?networkId={network_id}&token={addr}",
             }
