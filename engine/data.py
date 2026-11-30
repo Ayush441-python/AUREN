@@ -79,26 +79,44 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
     return cached[[t for t in tickers if t in cached.columns]]
 
 
-def get_latest_prices(tickers: list[str]) -> tuple[dict[str, float], str | None]:
-    """Return latest known market prices from the pricing engine cache with ISO timestamp."""
+def _format_price_ts(idx_val: object) -> str:
+    return (
+        f"{idx_val.strftime('%Y-%m-%d')}T21:00:00Z"
+        if hasattr(idx_val, "strftime")
+        else str(idx_val)
+    )
+
+
+def get_latest_prices_with_timestamps(
+    tickers: list[str],
+) -> tuple[dict[str, float], dict[str, str], str | None]:
+    """Return latest known market prices, per-ticker ISO timestamps, and fallback timestamp."""
     if not tickers:
-        return {}, None
+        return {}, {}, None
     df = _cached(CACHE, list(dict.fromkeys(tickers)))
     if df.empty:
-        return {}, None
-    filled = df.ffill()
-    last_row = filled.iloc[-1]
-    last_date = filled.index[-1]
-    ts = (
-        f"{last_date.strftime('%Y-%m-%d')}T21:00:00Z"
-        if hasattr(last_date, "strftime")
-        else str(last_date)
-    )
+        return {}, {}, None
+    last_date = df.index[-1]
+    fallback_ts = _format_price_ts(last_date)
     prices: dict[str, float] = {}
+    per_ticker_ts: dict[str, str] = {}
     for t in tickers:
-        if t in last_row and pd.notna(last_row[t]) and float(last_row[t]) > 0:
-            prices[t] = round(float(last_row[t]), 4)
-    return prices, ts
+        if t not in df.columns:
+            continue
+        series = df[t].dropna()
+        series = series[series > 0]
+        if series.empty:
+            continue
+        last_valid_idx = series.index[-1]
+        prices[t] = round(float(series.iloc[-1]), 4)
+        per_ticker_ts[t] = _format_price_ts(last_valid_idx)
+    return prices, per_ticker_ts, fallback_ts
+
+
+def get_latest_prices(tickers: list[str]) -> tuple[dict[str, float], str | None]:
+    """Return latest known market prices from the pricing engine cache with ISO timestamp."""
+    prices, _, fallback_ts = get_latest_prices_with_timestamps(tickers)
+    return prices, fallback_ts
 
 
 def _load(field: str, tickers: list[str], period: str,
