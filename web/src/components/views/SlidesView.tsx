@@ -38,7 +38,7 @@ export function SlidesView({ data }: SlidesViewProps) {
             <div className="mt-2 font-mono text-4xl font-bold text-primary">
               {(data.volatility * 100).toFixed(1)}%
             </div>
-            <p className="mt-2 text-xs text-muted">Rolling 252-day standard deviation</p>
+            <p className="mt-2 text-xs text-muted">Daily return standard deviation over the selected history × √252</p>
           </div>
           <div className="rounded-lg border border-line bg-elevated p-5">
             <span className="font-mono text-[0.65rem] uppercase tracking-wider text-muted">
