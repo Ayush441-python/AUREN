@@ -26,6 +26,14 @@ def test_no_swings_no_volatility():
     assert volatility(pd.Series([0.01] * 10)) == pytest.approx(0)
 
 
+def test_volatility_uses_all_selected_returns():
+    returns = pd.Series([0.03, -0.03] * 126 + [0.0] * 252)
+    # The 252 nonzero returns have zero mean across 504 observations.
+    expected = (252 * 0.03**2 / 503) ** 0.5 * 252**0.5
+    assert volatility(returns) == pytest.approx(expected)
+    assert volatility(returns.tail(252)) == 0.0
+
+
 def test_perfectly_correlated_assets():
     prices = pd.DataFrame(
         {"A": [100, 101, 103, 102, 105], "B": [200, 202, 206, 204, 210]}

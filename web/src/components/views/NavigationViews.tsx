@@ -279,12 +279,12 @@ export function VolatilityAnalysisView({ data }: NavViewProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-4">
           <span className="font-mono text-[10px] uppercase text-[#9299A3]">
-            Annualized Volatility (252d)
+            Annualized Volatility
           </span>
           <p className="mt-2 font-mono text-2xl font-bold text-[#F4F2ED]">
             {formatPercent(data.volatility)}
           </p>
-          <span className="mt-1 block text-[10px] text-[#636B75]">Close-to-Close standard dev</span>
+          <span className="mt-1 block text-[10px] text-[#636B75]">Close-to-close daily return standard deviation × √252</span>
         </div>
         <div className="rounded-xl border border-[#272B33] bg-[#12151B] p-4">
           <span className="font-mono text-[10px] uppercase text-[#9299A3]">
