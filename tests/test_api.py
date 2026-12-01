@@ -107,3 +107,25 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_risk_drawdown_series_matches_initial_peak_on_day_one_loss(monkeypatch):
+    import pandas as pd
+    import pytest
+    import backend.app.main as api_module
+
+    idx = pd.date_range("2025-01-01", periods=35, freq="D")
+    # Day 1 drops -20% (100 -> 80), Day 2 drops -15% (80 -> 68), then flat at 68
+    prices_nvda = [100.0, 80.0, 68.0] + [68.0] * 32
+    frame = pd.DataFrame({"NVDA": prices_nvda}, index=idx)
+
+    monkeypatch.setattr(api_module, "load_prices", lambda tickers, period="2y": frame[list(tickers)])
+
+    response = client.post("/risk", json={"weights": {"NVDA": 1.0}})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["max_drawdown"] == pytest.approx(-0.32, abs=1e-4)
+    assert data["drawdown_series"][0] == pytest.approx(0.0, abs=1e-4)
+    assert data["drawdown_series"][1] == pytest.approx(-0.20, abs=1e-4)
+    assert min(data["drawdown_series"]) == pytest.approx(data["max_drawdown"], abs=1e-4)
+    assert any("deeper than -30%" in r for r in data["reasons"])

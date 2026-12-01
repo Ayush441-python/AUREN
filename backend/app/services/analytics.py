@@ -150,9 +150,9 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
     norm_prices = (prices / prices.iloc[0] * 100).round(2)
 
     value = (1 + pr).cumprod()
-    cum_ret = pd.concat([pd.Series([1.0], index=[start]), value]) * 100
-    dd = value / value.cummax() - 1
-    dd_series = pd.concat([pd.Series([0.0], index=[start]), dd])
+    wealth = pd.concat([pd.Series([1.0], index=[start]), value])
+    cum_ret = wealth * 100
+    dd_series = wealth / wealth.cummax() - 1
 
     dates = [d.strftime("%Y-%m-%d") for d in prices.index]
 
