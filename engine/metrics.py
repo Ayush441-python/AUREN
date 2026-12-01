@@ -29,8 +29,10 @@ def volatility(pr: pd.Series) -> float:
 
 
 def max_drawdown(pr: pd.Series) -> float:
-    value = (1 + pr).cumprod()
-    return float((value / value.cummax() - 1).min())
+    if pr.empty:
+        return 0.0
+    wealth = pd.concat([pd.Series([1.0]), (1 + pr).cumprod()], ignore_index=True)
+    return float((wealth / wealth.cummax() - 1).min())
 
 
 def correlation(prices: pd.DataFrame, tickers) -> pd.DataFrame:

@@ -22,6 +22,13 @@ def test_drawdown_known_case():
     assert max_drawdown(pr) == pytest.approx(-0.5)
 
 
+def test_drawdown_includes_initial_unit_peak_on_day_one_loss():
+    # 1.00 -> 0.80 -> 0.68 -> 0.714: true max drawdown from initial capital 1.0 is -0.32
+    pr = pd.Series([-0.20, -0.15, 0.05])
+    assert max_drawdown(pr) == pytest.approx(-0.32)
+    assert max_drawdown(pd.Series(dtype=float)) == pytest.approx(0.0)
+
+
 def test_no_swings_no_volatility():
     assert volatility(pd.Series([0.01] * 10)) == pytest.approx(0)
 
