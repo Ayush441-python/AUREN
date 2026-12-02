@@ -1735,6 +1735,7 @@
         });
         const plan = await res.json();
         currentRebalancePlan = plan;
+        const scoreChange = plan.score_change ?? (plan.after.score - plan.before.score);
 
         document.getElementById("o1CompareCards").innerHTML = `
           <div style="background:var(--elevated);border:1px solid var(--line);border-radius:10px;padding:16px;">
@@ -1756,9 +1757,9 @@
             </div>
           </div>
           <div style="background:rgba(214,181,109,0.08);border:1px solid rgba(214,181,109,0.4);border-radius:10px;padding:16px;">
-            <div class="eyebrow">RISK REDUCTION DELTA</div>
+            <div class="eyebrow">RISK SCORE CHANGE</div>
             <div class="mono" style="font-size:1.85rem;font-weight:700;color:var(--gold);margin-top:6px;">
-              -${plan.score_reduction} pts
+              ${new Intl.NumberFormat("en-US", { signDisplay: "exceptZero" }).format(scoreChange)} pts
             </div>
             <div style="font-size:0.73rem;color:var(--muted);margin-top:8px;">
               Vol: ${(plan.before.volatility * 100).toFixed(1)}% → ${(plan.after.volatility * 100).toFixed(1)}% · ${plan.trades.length} o1 Swap Legs
