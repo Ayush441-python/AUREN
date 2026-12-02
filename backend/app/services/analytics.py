@@ -5,7 +5,7 @@ import pandas as pd
 from fastapi import HTTPException, status
 
 import engine.wallet as wallet_mod
-from engine.data import load_prices, load_volumes
+from engine.data import FxUnavailableError, convert_prices_to_usd, load_prices, load_volumes
 from engine.liquidity import avg_daily_value, days_to_exit
 from engine.metrics import (
     concentration,
@@ -98,7 +98,8 @@ def load_aligned_prices(tickers: List[str], period: str) -> pd.DataFrame:
     fetcher = _get_load_prices_fn()
     prices = fetcher(tickers, period=period)
     if prices.empty and period != "1y":
-        prices = fetcher(tickers, period="1y")
+        period = "1y"
+        prices = fetcher(tickers, period=period)
 
     if prices.empty:
         raise HTTPException(
@@ -123,7 +124,12 @@ def load_aligned_prices(tickers: List[str], period: str) -> pd.DataFrame:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Not enough overlapping price history for these tickers (need at least 30 trading days).{culprit}",
         )
-    return aligned
+    # Fill local stock closes for market closures, then value each session in
+    # USD. Filling converted values would also conceal expired FX observations.
+    try:
+        return convert_prices_to_usd(aligned, period=period)
+    except FxUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
 
 def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dict:
@@ -215,7 +221,11 @@ def compute_portfolio_liquidity(
             detail="Failed to load price or volume data for liquidity calculations",
         )
 
-    adv = avg_daily_value(prices, volumes)
+    try:
+        usd_prices = convert_prices_to_usd(prices, period=period)
+    except FxUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    adv = avg_daily_value(usd_prices, volumes)
     dollar_holdings = pd.Series({t: float(portfolio_value * w[t]) for t in tickers}, dtype=float)
     exit_days = days_to_exit(dollar_holdings, adv, participation=adv_participation)
 

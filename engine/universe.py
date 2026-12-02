@@ -122,6 +122,10 @@ SECTORS: Dict[str, str] = {
     "USDC": "Stablecoin",
 }
 
+# The curated instruments above use USD quotes, including US-listed ADRs.
+# Keep this immutable: dynamically registered symbols may use other currencies.
+USD_QUOTED_TICKERS = frozenset(SECTORS) | {"USDT", "DAI"}
+
 # Broad group for each ticker.
 _GROUP_MEMBERS: Dict[str, List[str]] = {
     "Big Tech": [
