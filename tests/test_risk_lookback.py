@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import engine.data as market_data
-from api import app
+from backend.app.main import app
 
 
 @pytest.mark.parametrize(("period", "first_date", "expected_status"), [

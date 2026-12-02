@@ -1,102 +1,176 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0E0E10;
-  --color-surface: #151518;
-  --color-raised: #1C1C21;
-  --color-border: #26262C;
-  --color-border-subtle: #1F1F24;
-  --color-text-1: #F5F6F7;
-  --color-text-2: #A1A4AB;
-  --color-text-3: #6B6E76;
-  --color-gold: #E3B341;
-  --color-gold-soft: rgba(227, 179, 65, 0.12);
-  --color-risk-low: #7FB3A6;
-  --color-risk-mid: #E3B341;
-  --color-risk-high: #E07A5F;
-  --color-focus: #F2CF7A;
+  --color-obsidian: #0B0D0F;
+  --color-secondary: #14171B;
+  --color-surface: #14171B;
+  --color-elevated: #191D22;
+  --color-line: #272B30;
+  --color-gold: #D6B56D;
+  --color-champagne: #D6B56D;
+  --color-gold-dark: #C49A45;
+  --color-highlight: #E8D8AE;
+  --color-primary: #F4F2ED;
+  --color-muted: #9299A3;
+  --color-faint: #636B75;
+  --color-positive: #36A879;
+  --color-negative: #D46B6B;
 
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: var(--font-geist), "Inter", system-ui, sans-serif;
+  --font-sans: var(--font-geist), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
 }
 
 :root {
-  --bg: #0E0E10;
-  --surface: #151518;
-  --raised: #1C1C21;
-  --border: #26262C;
-  --border-subtle: #1F1F24;
-  --text: #F5F6F7;
-  --text-2: #A1A4AB;
-  --text-3: #6B6E76;
-  --gold: #E3B341;
-  --gold-soft: rgba(227, 179, 65, 0.12);
-  --risk-low: #7FB3A6;
-  --risk-mid: #E3B341;
-  --risk-high: #E07A5F;
-  --focus: #F2CF7A;
+  --obsidian: #0B0D0F;
+  --secondary: #14171B;
+  --surface: #14171B;
+  --elevated: #191D22;
+  --line: #272B30;
+  --gold: #D6B56D;
+  --champagne: #D6B56D;
+  --gold-dark: #C49A45;
+  --highlight: #E8D8AE;
+  --primary: #F4F2ED;
+  --muted: #9299A3;
+  --faint: #636B75;
+  --positive: #36A879;
+  --negative: #D46B6B;
 }
 
 * {
   box-sizing: border-box;
 }
 
-html, body {
-  background-color: var(--bg);
-  color: var(--text);
+html {
+  background: var(--obsidian);
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--obsidian);
+  color: var(--primary);
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
 }
 
-/* Numeric alignment across all financial data */
-.font-mono,
-.tabular-nums,
-[data-tabular="true"] {
-  font-family: var(--font-mono);
-  font-feature-settings: "tnum" 1, "zero" 1;
-  font-variant-numeric: tabular-nums;
+::selection {
+  background: rgba(214, 181, 109, 0.2);
+  color: var(--highlight);
 }
 
-/* Custom scrollbars - quiet and minimal */
+*:focus-visible {
+  outline: 1.5px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: var(--bg);
+  background: var(--obsidian);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 9999px;
+  background: #272B30;
+  border-radius: 999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-3);
+  background: #383E46;
 }
 
-/* Clean institutional panel card */
-.panel-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.tabular,
+.font-mono,
+[data-tabular="true"] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
-.panel-card-raised {
-  background-color: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.auren-display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
 }
 
-/* Accessible focus ring */
-*:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.auren-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
 }
 
-/* Reduced motion preference */
+.auren-card {
+  background: #14171B;
+  border: 1px solid #272B30;
+  border-radius: 10px;
+  position: relative;
+  transition: border-color 0.2s ease;
+}
+
+.auren-card:hover {
+  border-color: #383E46;
+}
+
+.auren-panel {
+  background: #14171B;
+  border: 1px solid #272B30;
+  border-radius: 10px;
+}
+
+.auren-hairline {
+  height: 1px;
+  background: #272B30;
+}
+
+.auren-gold-text {
+  color: #D6B56D;
+}
+
+.auren-scrollbar-none {
+  scrollbar-width: none;
+}
+
+.auren-scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

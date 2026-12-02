@@ -1,140 +1,223 @@
 "use client";
 
-import React, { useState } from "react";
-import { RiskAnalysis } from "@/lib/types";
+import { useMemo, useState } from "react";
+import { Activity, RotateCcw } from "lucide-react";
 import { formatPercent } from "@/lib/format";
-import { Activity, Sliders, RotateCcw, AlertTriangle, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/cn";
+import type { RiskAnalysis } from "@/lib/types";
+import type { SimulationComparison } from "@/components/dashboard/Workstation";
+import { Button } from "@/components/ui/Button";
+import { Panel, PanelHeader } from "@/components/ui/Panel";
+import { RiskBadge } from "@/components/ui/RiskBadge";
+import { ScenarioBars } from "@/components/dashboard/charts/ScenarioBars";
 
 interface StressViewProps {
   data: RiskAnalysis;
   onSimulate?: (newWeights: Record<string, number>) => void;
+  isSimulating?: boolean;
+  simulation?: SimulationComparison | null;
+  error?: string | null;
 }
 
-export function StressView({ data, onSimulate }: StressViewProps) {
-  const initialWeights = { ...data.normalized_weights };
-  const [weights, setWeights] = useState<Record<string, number>>(initialWeights);
+function normalize(weights: Record<string, number>): Record<string, number> {
+  const positive = Object.entries(weights).filter(([, value]) => Number.isFinite(value) && value > 0);
+  const total = positive.reduce((sum, [, value]) => sum + value, 0);
+  if (!total) return {};
+  return Object.fromEntries(positive.map(([ticker, value]) => [ticker, value / total]));
+}
 
-  const handleWeightChange = (ticker: string, newPct: number) => {
-    const updated = { ...weights, [ticker]: newPct / 100 };
-    setWeights(updated);
+export function StressView({
+  data,
+  onSimulate,
+  isSimulating = false,
+  simulation = null,
+  error = null,
+}: StressViewProps) {
+  const [sandbox, setSandbox] = useState<{
+    source: RiskAnalysis;
+    weights: Record<string, number>;
+  } | null>(null);
+
+  const weights = sandbox?.source === data ? sandbox.weights : data.normalized_weights;
+
+  const total = useMemo(
+    () => Object.values(weights).reduce((sum, value) => sum + value, 0),
+    [weights]
+  );
+  const normalizedTotal = Math.abs(total - 1) < 0.005;
+  const worstScenario = Object.entries(data.stress).sort((a, b) => a[1] - b[1])[0];
+
+  const setSandboxWeights = (next: (current: Record<string, number>) => Record<string, number>) => {
+    setSandbox({ source: data, weights: next(weights) });
   };
 
-  const handleReset = () => {
-    setWeights(initialWeights);
+  const updateWeight = (ticker: string, percent: number) => {
+    setSandboxWeights((current) => ({ ...current, [ticker]: percent / 100 }));
   };
 
-  // Compute total weight to display normalization feedback
-  const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
+  const reset = () => setSandbox({ source: data, weights: { ...data.normalized_weights } });
+
+  const runSimulation = () => {
+    if (!onSimulate || !normalizedTotal || isSimulating) return;
+    onSimulate(normalize(weights));
+  };
+
+  const comparison = simulation;
+  const baseline = comparison?.baseline ?? data;
+  const result = comparison?.result ?? null;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="border-b border-[#26262C] pb-5">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F5F6F7]">
-          Stress Scenarios & What-If Sandbox
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-[#A1A4AB]">
-          Deterministic shock simulations modeled on actual historical market drawdowns and live capital rebalancing.
-        </p>
-      </div>
-
-      {/* Historical Stress Scenarios Grid */}
-      <div>
-        <h3 className="text-sm font-semibold text-[#F5F6F7] flex items-center gap-2 mb-3">
-          <Activity className="h-4 w-4 text-[#E3B341]" />
-          <span>Historical Macro Scenarios</span>
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(data.stress).map(([scenario, impact]) => (
-            <div key={scenario} className="panel-card p-5 flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-medium text-[#A1A4AB] block">
-                  {scenario}
-                </span>
-                <div className="font-mono text-3xl font-semibold text-[#E07A5F] my-2">
-                  {formatPercent(impact)}
-                </div>
-              </div>
-              <p className="text-xs text-[#6B6E76] leading-relaxed mt-2 pt-2 border-t border-[#26262C]">
-                Simulated shock on current portfolio weights.
-              </p>
-            </div>
-          ))}
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 rounded-xl border border-line bg-secondary p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-sans text-xl font-bold tracking-tight text-primary sm:text-2xl">
+            Stress Testing &amp; What-If Simulation
+          </h1>
+          <p className="mt-1 text-xs text-muted">
+            Hypothetical scenario stress testing and real-time portfolio reweighting sandbox.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <RiskBadge level={data.level} score={data.score} />
+          {worstScenario && (
+            <span className="rounded border border-negative/30 bg-negative/10 px-2.5 py-1 font-mono text-xs font-semibold text-negative">
+              Worst Shock: {worstScenario[0]} ({formatPercent(worstScenario[1])})
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Interactive What-If Sandbox */}
-      <div className="panel-card p-6 mt-8">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-[#26262C]">
-          <div>
-            <h3 className="text-base font-semibold text-[#F5F6F7] flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#E3B341]" />
-              <span>Interactive What-If Sandbox</span>
-            </h3>
-            <p className="text-xs text-[#A1A4AB] mt-0.5">
-              Adjust position weights to explore how rebalancing alters portfolio risk.
+      {/* Scenario Bars and Explanation */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Panel className="lg:col-span-7">
+          <PanelHeader
+            eyebrow="SCENARIO SHOCK IMPACT"
+            title="Macro Crisis Simulation"
+            action={<Activity className="h-4 w-4 text-gold" />}
+          />
+          <div className="p-5">
+            <ScenarioBars stress={data.stress} />
+          </div>
+        </Panel>
+
+        <Panel className="lg:col-span-5">
+          <PanelHeader eyebrow="METHODOLOGY" title="Deterministic Shocks" />
+          <div className="p-5 space-y-4 text-xs text-muted leading-relaxed">
+            <p>
+              Each scenario represents a predetermined market factor shock applied directly across current portfolio weights.
+            </p>
+            {worstScenario && (
+              <div className="rounded-lg border border-negative/30 bg-negative/5 p-4">
+                <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider text-negative">
+                  Maximum Modeled Loss
+                </span>
+                <p className="mt-1 text-sm font-semibold text-primary">{worstScenario[0]}</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-negative">
+                  {formatPercent(worstScenario[1])}
+                </p>
+              </div>
+            )}
+            <p className="text-[0.68rem]">
+              Simulations test structural portfolio vulnerabilities and correlation breakdowns rather than forecasting price paths.
             </p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-xs text-[#A1A4AB]">
-              Total Weight:{" "}
-              <strong
-                className={
-                  Math.abs(totalWeight - 1.0) < 0.01
-                    ? "text-[#7FB3A6]"
-                    : "text-[#E3B341]"
-                }
-              >
-                {(totalWeight * 100).toFixed(1)}%
-              </strong>
-            </span>
-            <button
-              onClick={handleReset}
-              className="flex items-center gap-1.5 rounded-md border border-[#26262C] bg-[#1C1C21] px-2.5 py-1 text-xs text-[#A1A4AB] hover:text-[#F5F6F7]"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Reset</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Sliders Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-          {Object.entries(weights).map(([ticker, weight]) => {
-            const pct = Math.round(weight * 100);
-            return (
-              <div key={ticker} className="space-y-2 rounded-lg bg-[#1C1C21] p-4 border border-[#26262C]">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-semibold text-[#F5F6F7]">{ticker}</span>
-                  <span className="font-mono font-medium text-[#E3B341]">{pct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={pct}
-                  onChange={(e) => handleWeightChange(ticker, Number(e.target.value))}
-                  className="w-full accent-[#E3B341] cursor-pointer"
-                />
-              </div>
-            );
-          })}
-        </div>
-
-        {onSimulate && (
-          <div className="mt-6 flex justify-end">
-            <button
-              onClick={() => onSimulate(weights)}
-              className="rounded-md bg-[#E3B341] px-4 py-2 text-xs font-semibold text-[#0E0E10] transition hover:bg-[#f0c254]"
-            >
-              Recalculate Stress Matrix with New Weights
-            </button>
-          </div>
-        )}
+        </Panel>
       </div>
+
+      {/* What-If Sandbox */}
+      <Panel>
+        <PanelHeader
+          eyebrow="WHAT-IF REWEIGHTING"
+          title="Interactive Weight Sandbox"
+          action={
+            <div className="flex items-center gap-3">
+              <span
+                className={cn(
+                  "font-mono text-xs font-semibold",
+                  normalizedTotal ? "text-positive" : "text-gold"
+                )}
+              >
+                Sum: {formatPercent(total)}
+              </span>
+              <Button variant="ghost" onClick={reset} disabled={isSimulating} className="h-8 px-2.5 text-xs">
+                <RotateCcw className="h-3 w-3 mr-1" />
+                Reset
+              </Button>
+            </div>
+          }
+        />
+        <div className="p-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Object.entries(weights).map(([ticker, weight]) => {
+              const percent = Math.round(weight * 100);
+              return (
+                <div key={ticker} className="rounded-lg border border-line bg-elevated p-3.5">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-mono text-xs font-bold uppercase text-primary">
+                      {ticker}
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-gold">
+                      {percent}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={percent}
+                    onChange={(e) => updateWeight(ticker, Number(e.target.value))}
+                    disabled={isSimulating}
+                    className="w-full accent-gold h-1.5 bg-[#272B30] rounded-lg cursor-pointer"
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
+            <span className="text-xs text-muted">
+              Adjust weights to recalculate risk scores, factor concentrations, and shock scenarios.
+            </span>
+            <Button
+              onClick={runSimulation}
+              disabled={!normalizedTotal || isSimulating}
+              className="px-5 py-2 font-semibold text-xs"
+            >
+              {isSimulating ? "Recalculating..." : "Execute Recalculation"}
+            </Button>
+          </div>
+
+          {/* Simulation Comparison if Available */}
+          {result && (
+            <div className="mt-6 rounded-lg border border-line bg-secondary p-4">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-gold">
+                Sandbox Recalculation Result
+              </span>
+              <div className="mt-3 grid grid-cols-3 gap-4">
+                <div>
+                  <span className="text-xs text-muted">Risk Score</span>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono text-xl font-bold text-primary">{Math.round(result.score)}</span>
+                    <span className="font-mono text-xs text-muted">vs {Math.round(baseline.score)}</span>
+                  </div>
+                </div>
+                <div>
+                  <span className="text-xs text-muted">Volatility</span>
+                  <div className="mt-1">
+                    <span className="font-mono text-xl font-bold text-primary">{formatPercent(result.volatility)}</span>
+                  </div>
+                </div>
+                <div>
+                  <span className="text-xs text-muted">Effective Assets</span>
+                  <div className="mt-1">
+                    <span className="font-mono text-xl font-bold text-primary">{result.concentration.effective_assets.toFixed(1)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </Panel>
     </div>
   );
 }

@@ -4,7 +4,21 @@ export interface PresetPortfolio {
   holdings: [string, number][];
 }
 
+export const BASE_STOCKS_DEMO_PRESET: PresetPortfolio = {
+  name: "Base Tokenized Stocks & RWA Demo",
+  description: "Coinbase B20 tokenized equities (NVDAc, AAPLc, COINc) paired with Base ETH, cbBTC, and USDC",
+  holdings: [
+    ["NVDA", 30],
+    ["AAPL", 20],
+    ["COIN", 15],
+    ["ETH-USD", 15],
+    ["BTC-USD", 10],
+    ["USDC", 10],
+  ],
+};
+
 export const PRESETS: Record<string, PresetPortfolio> = {
+  "Base Tokenized Stocks & RWA Demo": BASE_STOCKS_DEMO_PRESET,
   "Balanced Tech & Crypto": {
     name: "Balanced Tech & Crypto",
     description: "Core AI and cloud holdings paired with blue-chip cryptocurrency",

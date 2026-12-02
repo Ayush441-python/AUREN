@@ -1,92 +1,112 @@
 [
   {
     "symbol": "NVDAc",
-    "name": "NVIDIA Corp (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111101",
-    "decimals": 18,
-    "nav_price": 135.50,
+    "ticker": "NVDA",
+    "name": "NVIDIA Corp (Coinbase Tokenized Stock)",
+    "contract_address": "0xb20000000000000000000078ee7ce2fe4908108c",
+    "decimals": 8,
+    "nav_price": 156.14,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US67066G1040",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "AAPLc",
-    "name": "Apple Inc (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111102",
-    "decimals": 18,
-    "nav_price": 228.00,
+    "ticker": "AAPL",
+    "name": "Apple Inc (Coinbase Tokenized Stock)",
+    "contract_address": "0xb200000000000000000000c2e324d24d7eecd1fb",
+    "decimals": 8,
+    "nav_price": 352.78,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US0378331005",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "MSFTc",
-    "name": "Microsoft Corp (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111103",
-    "decimals": 18,
-    "nav_price": 420.00,
+    "ticker": "MSFT",
+    "name": "Microsoft Corp (Coinbase Tokenized Stock)",
+    "contract_address": "0xb200000000000000000000ab99cfa739e253872b",
+    "decimals": 8,
+    "nav_price": 517.99,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US5949181045",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "AMZNc",
-    "name": "Amazon.com Inc (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111104",
-    "decimals": 18,
-    "nav_price": 205.00,
+    "ticker": "AMZN",
+    "name": "Amazon.com Inc (Coinbase Tokenized Stock)",
+    "contract_address": "0xb200000000000000000000d9192b6b456483c2e8",
+    "decimals": 8,
+    "nav_price": 257.75,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US0231351067",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "GOOGLc",
-    "name": "Alphabet Inc Class A (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111105",
-    "decimals": 18,
-    "nav_price": 175.00,
+    "ticker": "GOOGL",
+    "name": "Alphabet Inc Class A (Coinbase Tokenized Stock)",
+    "contract_address": "0xb2000000000000000000002d0ba3164cc74f58b7",
+    "decimals": 8,
+    "nav_price": 283.72,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US02079K3059",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "METAc",
-    "name": "Meta Platforms Inc (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111106",
-    "decimals": 18,
-    "nav_price": 560.00,
+    "ticker": "META",
+    "name": "Meta Platforms Inc (Coinbase Tokenized Stock)",
+    "contract_address": "0xb2000000000000000000008bc8786b856e61707c",
+    "decimals": 8,
+    "nav_price": 626.41,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US30303M1027",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "TSLAc",
-    "name": "Tesla Inc (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111107",
-    "decimals": 18,
-    "nav_price": 340.00,
+    "ticker": "TSLA",
+    "name": "Tesla Inc (Coinbase Tokenized Stock)",
+    "contract_address": "0xb2000000000000000000001e800a7f5189430cd0",
+    "decimals": 8,
+    "nav_price": 379.74,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US88160R1014",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "COINc",
-    "name": "Coinbase Global Inc (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111108",
-    "decimals": 18,
+    "ticker": "COIN",
+    "name": "Coinbase Global Inc (Coinbase Tokenized Stock)",
+    "contract_address": "0xb200000000000000000000c85a31389d71f3ecfb",
+    "decimals": 8,
     "nav_price": 310.00,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US19260Q1076",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
     "symbol": "PLTRc",
-    "name": "Palantir Technologies (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111109",
-    "decimals": 18,
-    "nav_price": 65.00,
+    "ticker": "PLTR",
+    "name": "Palantir Technologies (Coinbase Tokenized Stock)",
+    "contract_address": "0xb2000000000000000000007d16372840df4dabbe",
+    "decimals": 8,
+    "nav_price": 160.39,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US69608A1088",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   },
   {
-    "symbol": "TSMc",
-    "name": "Taiwan Semiconductor (Tokenized)",
-    "contract_address": "0x1111111111111111111111111111111111111110",
-    "decimals": 18,
-    "nav_price": 190.00,
+    "symbol": "MSTRc",
+    "ticker": "MSTR",
+    "name": "Strategy Inc (Coinbase Tokenized Stock)",
+    "contract_address": "0xb2000000000000000000004884b426556b92883d",
+    "decimals": 8,
+    "nav_price": 385.00,
     "multiplier": 1.0,
-    "nav_price_updated_at": "2026-11-20T21:00:00Z"
+    "isin": "US5949724083",
+    "nav_price_updated_at": "2026-11-17T21:00:00Z"
   }
 ]
