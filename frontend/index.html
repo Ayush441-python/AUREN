@@ -1354,6 +1354,7 @@
       { symbol: "MSTRc", ticker: "MSTR", name: "Strategy Inc", address: "0xb2000000000000000000004884b426556b92883d", decimals: 8, isin: "US5949724083" }
     ];
 
+    let briefRevision = 0;
     let state = {
       portfolioName: "Base Tokenized Stocks & RWA Demo",
       weights: PRESET_PORTFOLIOS["Base Tokenized Stocks & RWA Demo"],
@@ -1404,6 +1405,7 @@
     }
 
     async function analyzePortfolio(weights, name) {
+      ++briefRevision;
       state.weights = weights;
       state.portfolioName = name;
       document.getElementById("activePortfolioTitle").textContent = name;
@@ -1665,6 +1667,7 @@
     }
 
     function renderDeterministicBrief() {
+      ++briefRevision;
       const d = state.riskData;
       if (!d) return;
       document.getElementById("aiReportContainer").innerHTML = `
@@ -1679,6 +1682,8 @@
     }
 
     async function generateAiBrief() {
+      if (!state.riskData) return;
+      const revision = ++briefRevision;
       const box = document.getElementById("aiReportContainer");
       box.innerHTML = `<div class="mono" style="color:var(--gold);">Querying grounded AI Risk Analyst...</div>`;
       try {
@@ -1687,14 +1692,12 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ metrics: state.riskData })
         });
-        if (!res.ok) {
-          renderDeterministicBrief();
-          return;
-        }
+        if (!res.ok) throw new Error(`Report request failed (${res.status})`);
         const data = await res.json();
+        if (revision !== briefRevision) return;
         box.innerHTML = `<div style="white-space:pre-wrap;padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--elevated);">${data.report}</div>`;
       } catch {
-        renderDeterministicBrief();
+        if (revision === briefRevision) renderDeterministicBrief();
       }
     }
 
