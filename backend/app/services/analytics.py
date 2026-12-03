@@ -183,6 +183,7 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
         },
         "volatility": round(vol, 4),
         "max_drawdown": round(mdd, 4),
+        "asset_sectors": {ticker: SECTORS[ticker] for ticker in w.index},
         "sector_exposure": {k: round(v, 4) for k, v in exposure.to_dict().items()},
         "correlated_pairs": pairs,
         "stress": {name: round(stress(w, s), 4) for name, s in SCENARIOS.items()},
