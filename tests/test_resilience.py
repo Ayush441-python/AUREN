@@ -139,6 +139,32 @@ def test_b20_multiplier_and_dynamic_pricing(monkeypatch):
     assert rows["ETH"]["value"] == pytest.approx(2000.0)
 
 
+@pytest.mark.parametrize("satoshis, dollars", [(40, 0.04), (160, 0.16)])
+def test_wallet_values_cbbtc_before_rounding(monkeypatch, satoshis, dollars):
+    import engine.wallet as wallet_mod
+
+    tokens = {t["symbol"]: t for t in wallet_mod.KNOWN_BASE_TOKENS}
+    amount = satoshis / 100_000_000
+    balances = {
+        tokens["cbBTC"]["contract_address"]: amount,
+        tokens["USDC"]["contract_address"]: dollars,
+    }
+    monkeypatch.setattr(wallet_mod, "list_tokenized_stocks", lambda: [])
+    monkeypatch.setattr(wallet_mod, "token_balances", lambda *a, **kw: balances)
+    monkeypatch.setattr(wallet_mod, "get_native_eth_balance", lambda *a: 0)
+    monkeypatch.setattr(wallet_mod, "get_latest_prices",
+                        lambda tickers: ({"BTC-USD": 100_000.0, "USDC": 1.0}, None))
+
+    response = client.post("/wallet", json={"address": "0x" + "1" * 40})
+    assert response.status_code == 200
+    data = response.json()
+    btc = next(row for row in data["holdings"] if row["token"] == "cbBTC")
+    assert btc["value"] == dollars
+    assert btc["tokens"] == btc["shares"] == amount
+    assert data["total_value"] == 2 * dollars
+    assert data["portfolio"] == {"BTC-USD": 0.5, "USDC": 0.5}
+
+
 def test_known_base_tokens_and_risk_for_base_ecosystem():
     from engine.wallet import KNOWN_BASE_TOKENS
 
