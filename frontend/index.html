@@ -1324,7 +1324,7 @@
         <p style="font-size:0.76rem;color:var(--muted);">
           Enter comma-separated Ticker:Weight pairs (supports B20 equities &amp; Base tokens like NVDA, AAPL, MSFT, COIN, MSTR, ETH-USD, BTC-USD, AERO, VIRTUAL, USDC):
         </p>
-        <input id="customWeightsInput" class="input-field" value="NVDA:35, AAPL:25, COIN:15, ETH-USD:15, USDC:10" />
+        <input id="customWeightsInput" class="input-field" value="NVDA:35, AAPL:25, COIN:15, ETH-USD:15, USDC:10" oninput="this.setCustomValidity('')" />
         <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button class="btn btn-gold" onclick="applyCustomWeights()">Analyze Custom Portfolio</button>
         </div>
@@ -2296,18 +2296,22 @@
     }
 
     async function applyCustomWeights() {
-      const raw = document.getElementById("customWeightsInput").value;
+      const input = document.getElementById("customWeightsInput");
       const weights = {};
-      raw.split(",").forEach(part => {
-        const [tk, val] = part.split(":");
-        if (tk && val && !isNaN(Number(val))) {
-          weights[tk.trim().toUpperCase()] = Number(val);
+      for (const [index, pair] of input.value.split(",").entries()) {
+        const fields = pair.split(":");
+        const ticker = fields[0].trim().toUpperCase();
+        const weight = Number(fields[1]);
+        if (fields.length !== 2 || !ticker || !Number.isFinite(weight) || weight <= 0) {
+          input.setCustomValidity(`Check entry ${index + 1}. Enter a ticker and a positive number, for example AAPL:60.`);
+          input.reportValidity();
+          return;
         }
-      });
-      if (Object.keys(weights).length > 0) {
-        closeModal("builderModal");
-        await analyzePortfolio(weights, "Custom Institutional Allocation");
+        weights[ticker] = weight;
       }
+      input.setCustomValidity("");
+      closeModal("builderModal");
+      await analyzePortfolio(weights, "Custom Institutional Allocation");
     }
 
     // Boot with Base Tokenized Stocks & RWA Demo
