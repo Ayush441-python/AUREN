@@ -168,6 +168,7 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
         "score": score,
         "level": level,
         "normalized_weights": {k: round(v, 4) for k, v in w.to_dict().items()},
+        "asset_sectors": {ticker: SECTORS[ticker] for ticker in tickers},
         "reasons": [why for _, why in hits],
         "hits": hits,
         "dates": dates,
