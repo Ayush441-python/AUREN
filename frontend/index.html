@@ -949,7 +949,7 @@
               <div class="panel-body">
                 <div style="margin-bottom:16px;">
                   <label class="eyebrow">Simulated Portfolio Value ($ USD)</label>
-                  <input type="number" id="stressPortVal" class="input-field" value="100000" style="margin-top:6px;" oninput="updateCustomStress()" />
+                  <input type="number" id="stressPortVal" class="input-field" value="100000" min="0" step="any" required style="margin-top:6px;" oninput="updateCustomStress()" />
                 </div>
                 <div style="display:flex;flex-direction:column;gap:14px;">
                   <div>
@@ -1528,6 +1528,8 @@
       const html = entries.map(([tk, w]) => {
         const pct = Math.round(w * 100);
         const b20 = B20_CONTRACTS.find(c => c.ticker === tk);
+        const sector = document.createElement("span");
+        sector.textContent = d.asset_sectors?.[tk] || "Sector unavailable";
         return `
           <div class="treemap-cell" style="flex: ${Math.max(1, pct)} 1 ${Math.max(130, pct * 3)}px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1538,7 +1540,7 @@
             </div>
             <div style="margin-top:16px;">
               <div class="mono" style="font-size:1.35rem;font-weight:700;color:var(--highlight);">${(w * 100).toFixed(1)}%</div>
-              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">${(d.asset_sectors && d.asset_sectors[tk]) || 'Multi-Asset'}</div>
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">${sector.outerHTML}</div>
             </div>
           </div>
         `;
@@ -1615,19 +1617,25 @@
 
     function updateCustomStress() {
       if (!state.riskData) return;
-      const portVal = Number(document.getElementById("stressPortVal").value) || 100000;
+      const valueInput = document.getElementById("stressPortVal");
       const techShock = Number(document.getElementById("slTech").value) / 100;
       const cryptoShock = Number(document.getElementById("slCrypto").value) / 100;
       document.getElementById("slTechVal").textContent = `${Math.round(techShock * 100)}%`;
       document.getElementById("slCryptoVal").textContent = `${Math.round(cryptoShock * 100)}%`;
 
+      const output = document.getElementById("customShockImpact");
+      if (!valueInput.validity.valid) {
+        output.textContent = "Enter a portfolio value of $0 or more.";
+        return;
+      }
       const exp = state.riskData.sector_exposure || {};
       const techWeight = (exp["Big Tech"] || 0) + (exp["AI & Semiconductors"] || 0) + (exp["Software & Cybersecurity"] || 0);
       const cryptoWeight = exp["Crypto"] || 0;
       const impact = techWeight * techShock + cryptoWeight * cryptoShock;
-      const dollars = Math.round(portVal * impact);
-      document.getElementById("customShockImpact").textContent =
-        `${(impact * 100).toFixed(1)}% (${dollars <= 0 ? '-' : '+'}$${Math.abs(dollars).toLocaleString()})`;
+      const dollarImpact = (valueInput.valueAsNumber * impact).toLocaleString("en-US", {
+        style: "currency", currency: "USD", maximumFractionDigits: 0, signDisplay: "exceptZero"
+      });
+      output.textContent = `${(impact * 100).toFixed(1)}% (${dollarImpact})`;
     }
 
     function renderHistoricalWorst(d) {
