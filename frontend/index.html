@@ -980,8 +980,8 @@
             <div class="panel">
               <div class="panel-header">
                 <div>
-                  <div class="panel-title">Historical Worst Drawdown Windows</div>
-                  <div class="panel-subtitle">Actual historical stress windows recorded by this portfolio</div>
+                  <div class="panel-title">Worst Historical Returns</div>
+                  <div class="panel-subtitle">Lowest daily and rolling 21-observation returns in this analysis</div>
                 </div>
               </div>
               <div class="panel-body" id="historicalWorstContainer"></div>
@@ -1632,12 +1632,13 @@
 
     function renderHistoricalWorst(d) {
       const box = document.getElementById("historicalWorstContainer");
-      const hw = d.historical_worst || {};
-      box.innerHTML = Object.entries(hw).map(([label, val]) => `
+      const periods = d.worst_historical_periods || {};
+      const rows = [["Worst day", periods.worst_day], ["Worst rolling 21 observations", periods.worst_month]];
+      box.innerHTML = rows.map(([label, val]) => `
         <div class="rule-item">
           <span>${label}</span>
-          <span class="mono" style="color:${val === null ? 'var(--muted)' : 'var(--negative)'};font-weight:700;">
-            ${val === null ? 'N/A (Outside 2Y Window)' : (val * 100).toFixed(1) + '%'}
+          <span class="mono" style="color:${!Number.isFinite(val) ? 'var(--muted)' : val < 0 ? 'var(--negative)' : 'var(--positive)'};font-weight:700;">
+            ${Number.isFinite(val) ? (val * 100).toFixed(1) + '%' : 'N/A'}
           </span>
         </div>
       `).join("");
