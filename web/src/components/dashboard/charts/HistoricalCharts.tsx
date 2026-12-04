@@ -42,8 +42,19 @@ export function HistoricalCharts({ analysis }: HistoricalChartsProps) {
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!dates?.length || !price_series?.Portfolio?.length) return [];
     const step = Math.max(1, Math.floor(dates.length / 100));
+    let troughIndex = -1;
+    let lowestDrawdown = 0;
+    for (let index = 0; step > 1 && index < dates.length; index++) {
+      const drawdown = drawdown_series?.[index];
+      if (drawdown != null && drawdown < lowestDrawdown) {
+        lowestDrawdown = drawdown;
+        troughIndex = index;
+      }
+    }
     const points: ChartPoint[] = [];
-    for (let index = 0; index < dates.length; index += step) {
+    for (let index = 0; index < dates.length; index++) {
+      // Keep the last close and the deepest drawdown even between regular samples.
+      if (index % step !== 0 && index !== troughIndex && index !== dates.length - 1) continue;
       const point: ChartPoint = {
         date: dates[index],
         Portfolio: price_series.Portfolio[index] ?? null,
