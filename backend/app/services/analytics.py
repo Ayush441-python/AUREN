@@ -232,11 +232,15 @@ def compute_portfolio_liquidity(
         })
 
     max_days = max((r["days_to_exit"] for r in results if r["days_to_exit"] is not None), default=0.0)
+    # A holding whose volume is unavailable makes the portfolio maximum partial,
+    # so say so instead of presenting the largest known exit time as the answer.
+    max_days_complete = all(r["days_to_exit"] is not None for r in results)
 
     return json_safe({
         "portfolio_value": portfolio_value,
         "adv_participation": adv_participation,
         "max_days_to_exit": max_days,
+        "max_days_to_exit_complete": max_days_complete,
         "assets": results,
     })
 
