@@ -1403,11 +1403,11 @@
       await analyzePortfolio(PRESET_PORTFOLIOS[name], name);
     }
 
+    let latestRiskRequest = 0;
     async function analyzePortfolio(weights, name) {
-      state.weights = weights;
-      state.portfolioName = name;
-      document.getElementById("activePortfolioTitle").textContent = name;
-      document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
+      const request = ++latestRiskRequest;
+      const status = document.getElementById("engineStatusText");
+      status.textContent = "Computing Risk Matrix...";
       try {
         const res = await fetch("/risk", {
           method: "POST",
@@ -1415,11 +1415,19 @@
           body: JSON.stringify({ weights, period: "2y" })
         });
         const data = await res.json();
+        if (request !== latestRiskRequest) return;
+        if (!res.ok) {
+          status.textContent = typeof data.detail === "string" ? data.detail : "Risk analysis failed";
+          return;
+        }
+        state.weights = weights;
+        state.portfolioName = name;
         state.riskData = data;
-        document.getElementById("engineStatusText").textContent = "Live Engine · Base Mainnet";
+        document.getElementById("activePortfolioTitle").textContent = name;
         renderAllViews(data);
+        status.textContent = "Live Engine · Base Mainnet";
       } catch (e) {
-        document.getElementById("engineStatusText").textContent = "Engine Notice";
+        if (request === latestRiskRequest) status.textContent = "Engine Notice";
       }
     }
 
