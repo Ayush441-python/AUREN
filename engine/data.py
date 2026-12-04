@@ -68,8 +68,11 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
         elif t in _SYNTHETIC_PROXIES:
             base_col, target_price, beta = _SYNTHETIC_PROXIES[t]
             if is_vol:
-                cached[t] = 85_000_000.0 if t.endswith("-USD") else 12_000_000.0
-            elif base_col in cached.columns:
+                # No invented volume for a synthetic proxy: a made-up
+                # 85M/day made the same portfolio look instantly liquid. A
+                # missing column leaves adv/days_to_exit unavailable instead.
+                continue
+            if base_col in cached.columns:
                 base_series = cached[base_col].ffill().bfill()
                 rets = base_series.pct_change().fillna(0.0) * beta
                 synth = (1.0 + rets.clip(lower=-0.45, upper=0.45)).cumprod()
