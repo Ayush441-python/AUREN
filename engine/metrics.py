@@ -30,6 +30,9 @@ def volatility(pr: pd.Series) -> float:
 
 def max_drawdown(pr: pd.Series) -> float:
     value = (1 + pr).cumprod()
+    # Prepend the initial unit wealth (1.0) so a drawdown that starts on the
+    # first period is measured from the starting capital, not the first peak.
+    value = pd.concat([pd.Series([1.0]), value], ignore_index=True)
     return float((value / value.cummax() - 1).min())
 
 
