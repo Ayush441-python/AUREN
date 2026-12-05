@@ -1678,8 +1678,10 @@
       `;
     }
 
+    let aiBriefSeq = 0;
     async function generateAiBrief() {
       const box = document.getElementById("aiReportContainer");
+      const seq = ++aiBriefSeq;
       box.innerHTML = `<div class="mono" style="color:var(--gold);">Querying grounded AI Risk Analyst...</div>`;
       try {
         const res = await fetch("/report", {
@@ -1687,13 +1689,16 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ metrics: state.riskData })
         });
+        if (seq !== aiBriefSeq) return;
         if (!res.ok) {
           renderDeterministicBrief();
           return;
         }
         const data = await res.json();
+        if (seq !== aiBriefSeq) return;
         box.innerHTML = `<div style="white-space:pre-wrap;padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--elevated);">${data.report}</div>`;
       } catch {
+        if (seq !== aiBriefSeq) return;
         renderDeterministicBrief();
       }
     }
@@ -2298,12 +2303,23 @@
     async function applyCustomWeights() {
       const raw = document.getElementById("customWeightsInput").value;
       const weights = {};
+      const invalid = [];
       raw.split(",").forEach(part => {
-        const [tk, val] = part.split(":");
-        if (tk && val && !isNaN(Number(val))) {
-          weights[tk.trim().toUpperCase()] = Number(val);
+        const trimmed = part.trim();
+        if (!trimmed) return;
+        const [tk, val] = trimmed.split(":");
+        const ticker = (tk || "").trim().toUpperCase();
+        const numeric = Number(String(val || "").trim().replace(/%$/, ""));
+        if (!ticker || !val || isNaN(numeric)) {
+          invalid.push(trimmed);
+          return;
         }
+        weights[ticker] = numeric;
       });
+      if (invalid.length > 0) {
+        alert("Invalid entries: " + invalid.join(", ") + "\nPlease correct them before analyzing.");
+        return;
+      }
       if (Object.keys(weights).length > 0) {
         closeModal("builderModal");
         await analyzePortfolio(weights, "Custom Institutional Allocation");
