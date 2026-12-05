@@ -64,24 +64,10 @@ export function WalletConnectModal({
 
   const applyInspectedWallet = async (address: string, labelPrefix: string) => {
     setEmptyNotice(null);
-    try {
-      const response = await inspectWallet(address);
-      if (response.has_holdings && Object.keys(response.portfolio || {}).length > 0) {
-        onSelectPortfolio(
-          response.portfolio,
-          `${labelPrefix} (${shortAddress(address)})`
-        );
-        onClose();
-        return;
-      }
-      // Wallet has no supported holdings: connect as empty wallet with zero statistics
-      onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
-      onClose();
-    } catch {
-      // In case backend is asleep or times out, still allow user to connect their wallet address with empty statistics
-      onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
-      onClose();
-    }
+    const response = await inspectWallet(address);
+    const weights = response.has_holdings ? response.portfolio || {} : {};
+    onSelectPortfolio(weights, `${labelPrefix} (${shortAddress(address)})`);
+    onClose();
   };
 
   const connectBrowser = async () => {
