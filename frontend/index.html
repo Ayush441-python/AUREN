@@ -1957,8 +1957,18 @@
         title = "HIGH-BETA MOMENTUM WHALE";
         subtitle = "Aggressive concentration & high-volatility conviction profile";
       }
-      const seed = Math.abs(Math.round(d.score * 137 + d.volatility * 10000 + eff * 313)).toString(16).toUpperCase().padStart(4, "0");
-      return { title, subtitle, serial: `#AUR-8453-${seed}` };
+      // Include normalized ticker/weight pairs (stable sorted order) so that
+      // distinct allocations cannot share the same Passport ID, while the same
+      // allocation entered in a different ticker order still yields one ID.
+      const _nw = (d.normalized_weights && typeof d.normalized_weights === "object") ? d.normalized_weights : {};
+      const _holdingsKey = Object.keys(_nw).sort().map(t => `${t}:${Number(_nw[t])}`).join("|");
+      let _holdHash = 0;
+      for (let _i = 0; _i < _holdingsKey.length; _i++) {
+        _holdHash = ((_holdHash << 5) - _holdHash + _holdingsKey.charCodeAt(_i)) | 0;
+      }
+      const seed = (Math.abs(Math.round(d.score * 137 + d.volatility * 10000 + eff * 313)) + Math.abs(_holdHash)) % 0x10000;
+      const seedHex = seed.toString(16).toUpperCase().padStart(4, "0");
+      return { title, subtitle, serial: `#AUR-8453-${seedHex}` };
     }
 
     function setShareTheme(th) {
