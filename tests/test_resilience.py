@@ -1,3 +1,6 @@
+from math import sqrt
+
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app, _normalize_and_validate_weights
@@ -139,15 +142,29 @@ def test_b20_multiplier_and_dynamic_pricing(monkeypatch):
     assert rows["ETH"]["value"] == pytest.approx(2000.0)
 
 
-def test_known_base_tokens_and_risk_for_base_ecosystem():
+def test_known_base_tokens_and_risk_for_base_ecosystem(monkeypatch):
+    from engine import data as market_data
     from engine.wallet import KNOWN_BASE_TOKENS
 
     symbols = {t["symbol"] for t in KNOWN_BASE_TOKENS}
     assert {"cbBTC", "USDC", "WETH", "AERO", "VIRTUAL"}.issubset(symbols)
 
+    # 32 zero-mean returns per asset, with exactly zero cross-products.
+    returns = pd.DataFrame({
+        "ETH-USD": [0.020, 0.020, -0.020, -0.020] * 8,
+        "AERO-USD": [0.027, -0.027, 0.027, -0.027] * 8,
+        "VIRTUAL-USD": [0.029, -0.029, -0.029, 0.029] * 8,
+        "USDC": [0.0] * 32,
+    })
+    start = pd.DataFrame([[100.0] * len(returns.columns)], columns=returns.columns)
+    prices = pd.concat([start, 100 * (1 + returns).cumprod()])
+    prices.index = pd.date_range("2026-01-01", periods=33)
+    monkeypatch.setattr(market_data, "_memo", {})
+    monkeypatch.setattr(market_data, "_download", lambda field, tickers, period: prices[tickers])
+
     res = client.post(
         "/risk",
-        json={"weights": {"NVDA": 40, "AERO": 20, "VIRTUAL": 20, "USDC": 20}},
+        json={"weights": {"ETH": 25, "AERO": 25, "VIRTUAL": 25, "USDC": 25}},
     )
     assert res.status_code == 200
     data = res.json()
@@ -156,6 +173,9 @@ def test_known_base_tokens_and_risk_for_base_ecosystem():
     assert "VIRTUAL-USD" in data["normalized_weights"]
     assert "USDC" in data["normalized_weights"]
     assert round(sum(data["normalized_weights"].values()), 2) == 1.0
+    expected_volatility = sqrt(252 * 32 / 31 * (0.020**2 + 0.027**2 + 0.029**2)) / 4
+    assert data["volatility"] == round(expected_volatility, 4)
+    assert data["correlated_pairs"] == []
 
 
 def test_erc8021_builder_code_encoding_and_decoding():
