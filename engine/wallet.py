@@ -259,13 +259,14 @@ def wallet_holdings(
         # Prefer dynamic cached price from pricing engine, falling back to token nav_price
         price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
         multiplier = float(t.get("multiplier") or 1.0)
-        shares = round(amount * multiplier, 6)
+        # Round only the final USD value; small high-price positions need all units.
+        shares = amount * multiplier
         rows.append(
             {
                 "token": symbol,
                 "ticker": ticker,
                 "address": addr,
-                "tokens": round(amount, 6),
+                "tokens": amount,
                 "shares": shares,
                 "price": price,
                 "value": round(shares * price, 2),
