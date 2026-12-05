@@ -5,6 +5,16 @@
 
 AUREN is built in public with transparent risk math. We reward developers, quants, builders, and creators who help improve, test, integrate, and promote AUREN.
 
+## 🚀 Before You Participate
+
+1. **Follow our GitHub profile:** https://github.com/Ayush441-python
+2. Explore AUREN, test its features, and contribute to the ecosystem.
+3. Trade AUREN using the official token contract address:
+
+   `0xb200000000000000000000d65f876383a778e101`
+
+   Always verify the contract address and network before trading.
+
 ## 🏆 Reward Tiers
 
 | Category | What Qualifies | Payout |
@@ -15,7 +25,7 @@ AUREN is built in public with transparent risk math. We reward developers, quant
 | **API Integration** | First 6 developers/agents who call the AUREN Risk API (`/risk`) from an external agent or dashboard and share a working demo. | **$25 USDC each** |
 | **Shipped Idea** | High-impact product or metric suggestion implemented in a release. | **$50 USDC + release credit** |
 
-### X Promotion Bounty Requirements
+## 📢 X Promotion Bounty Requirements
 
 To qualify for the **$50 USDC** reward:
 
@@ -48,3 +58,5 @@ Submissions are reviewed within 24 hours.
 ---
 
 **Build with AUREN. Test the math. Find the flaws. Shape the future of financial risk intelligence.**
+
+**Follow. Build. Test. Trade. Contribute.**
