@@ -1633,7 +1633,7 @@
 
     function renderHistoricalWorst(d) {
       const box = document.getElementById("historicalWorstContainer");
-      const hw = d.historical_worst || {};
+      const hw = d.worst_historical_periods || d.historical_worst || {};
       box.innerHTML = Object.entries(hw).map(([label, val]) => `
         <div class="rule-item">
           <span>${label}</span>
