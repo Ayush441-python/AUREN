@@ -116,15 +116,29 @@ function computeArchetype(data: RiskAnalysis): {
     subtitle = "Aggressive concentration & high-volatility conviction profile";
   }
 
+  // Fix ID ambiguity: incorporate sorted ticker:weight string into hash
+  const assetsStr = Object.entries(data.normalized_weights || {})
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([t, w]) => `${t}:${(w as number).toFixed(4)}`)
+    .join("|");
+
+  let hash = 0;
+  for (let i = 0; i < assetsStr.length; i++) {
+    hash = (hash << 5) - hash + assetsStr.charCodeAt(i);
+    hash |= 0;
+  }
+
   const hashSeed = Math.abs(
     Math.round(
       data.score * 137 +
         data.volatility * 10000 +
-        data.concentration.effective_assets * 313
+        data.concentration.effective_assets * 313 +
+        hash
     )
   )
     .toString(16)
     .toUpperCase()
+    .slice(-4)
     .padStart(4, "0");
 
   return {
