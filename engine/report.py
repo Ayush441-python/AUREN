@@ -1,4 +1,5 @@
 import json
+import math
 import re
 
 import requests
@@ -105,16 +106,26 @@ def _numbers(text: str) -> list[float]:
     return [float(m.replace(",", "")) for m in NUM.findall(text)]
 
 
-def unverified_numbers(report: str, metrics: dict) -> list[float]:
+def unverified_numbers(report: str, metrics: dict) -> list:
     """Numbers in the report that do not appear in the metrics JSON.
     Fractions count as matching their percentage (0.34 matches 34).
-    Small whole numbers (1-10) and 100 are ignored."""
+    Small whole numbers (1-10) and 100 are ignored.
+    Out-of-range tokens are preserved as warning strings."""
     allowed = set()
     for v in _numbers(json.dumps(metrics, default=str)):
-        allowed.add(v)
-        allowed.add(v * 100)
+        if math.isfinite(v):
+            allowed.add(v)
+            allowed.add(v * 100)
     bad = []
-    for v in _numbers(report):
+    for m in NUM.findall(report):
+        try:
+            v = float(m.replace(",", ""))
+        except (ValueError, OverflowError):
+            bad.append(m)
+            continue
+        if not math.isfinite(v):
+            bad.append(m)
+            continue
         if v == int(v) and (v <= 10 or v == 100):
             continue
         if not any(abs(v - a) <= 0.51 for a in allowed):
