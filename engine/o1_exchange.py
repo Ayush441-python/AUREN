@@ -95,12 +95,18 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
             seen.add(addr)
             ranked_addresses.append(addr)
 
+    # Convert seen raw addresses back to a set for fast lookup of ranked status
+    actually_ranked = set(raw_addresses)
+
     enriched: List[Dict[str, Any]] = []
     for idx, addr in enumerate(ranked_addresses[:100], start=1):
         meta = catalog.get(addr)
+        # Only assign alpha_rank if the token was in the original upstream API response
+        alpha_rank = idx if addr in actually_ranked else None
+        
         enriched.append(
             {
-                "alpha_rank": idx,
+                "alpha_rank": alpha_rank,
                 "contract_address": addr,
                 "symbol": meta["symbol"] if meta else f"TOKEN_{addr[:6]}",
                 "ticker": meta["ticker"] if meta else None,
