@@ -33,12 +33,13 @@ export const PRESETS: Record<string, PresetPortfolio> = {
     name: "Magnificent 7 Tech Heavy",
     description: "Concentrated exposure across leading US technology giants",
     holdings: [
-      ["NVDA", 25],
-      ["MSFT", 20],
-      ["AAPL", 20],
+      ["NVDA", 20],
+      ["MSFT", 15],
+      ["AAPL", 15],
       ["AMZN", 15],
       ["GOOGL", 10],
       ["META", 10],
+      ["TSLA", 15],
     ],
   },
   "Diversified All-Weather": {
