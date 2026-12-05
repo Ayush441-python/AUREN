@@ -1629,7 +1629,7 @@
       document.getElementById("slCryptoVal").textContent = `${Math.round(cryptoShock * 100)}%`;
 
       const exp = state.riskData.sector_exposure || {};
-      const techWeight = (exp["Big Tech"] || 0) + (exp["AI & Semiconductors"] || 0) + (exp["Software & Cybersecurity"] || 0);
+      const techWeight = (exp["Big Tech"] || 0) + (exp["AI & Semiconductors"] || 0);
       const cryptoWeight = exp["Crypto"] || 0;
       const impact = techWeight * techShock + cryptoWeight * cryptoShock;
       const dollars = Math.round(portVal * impact);
