@@ -1952,7 +1952,20 @@
         title = "HIGH-BETA MOMENTUM WHALE";
         subtitle = "Aggressive concentration & high-volatility conviction profile";
       }
-      const seed = Math.abs(Math.round(d.score * 137 + d.volatility * 10000 + eff * 313)).toString(16).toUpperCase().padStart(4, "0");
+
+      // Fix ID ambiguity: incorporate sorted ticker:weight string into seed
+      const assetsStr = Object.entries(d.normalized_weights || {})
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([t, w]) => `${t}:${w.toFixed(4)}`)
+        .join("|");
+      
+      let hash = 0;
+      for (let i = 0; i < assetsStr.length; i++) {
+        hash = ((hash << 5) - hash) + assetsStr.charCodeAt(i);
+        hash |= 0;
+      }
+      
+      const seed = Math.abs(Math.round(d.score * 137 + d.volatility * 10000 + eff * 313 + hash)).toString(16).toUpperCase().slice(-4).padStart(4, "0");
       return { title, subtitle, serial: `#AUR-8453-${seed}` };
     }
 
