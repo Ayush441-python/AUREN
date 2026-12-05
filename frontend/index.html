@@ -2305,12 +2305,15 @@
     async function applyCustomWeights() {
       const raw = document.getElementById("customWeightsInput").value;
       const weights = {};
-      raw.split(",").forEach(part => {
+      const parts = raw.split(",").filter(p => p.trim() !== "");
+      for (const part of parts) {
         const [tk, val] = part.split(":");
-        if (tk && val && !isNaN(Number(val))) {
-          weights[tk.trim().toUpperCase()] = Number(val);
+        if (!tk || !val || isNaN(Number(val))) {
+          alert(`Invalid entry: "${part}". Use format TICKER:WEIGHT (e.g. AAPL:60).`);
+          return;
         }
-      });
+        weights[tk.trim().toUpperCase()] = Number(val);
+      }
       if (Object.keys(weights).length > 0) {
         closeModal("builderModal");
         await analyzePortfolio(weights, "Custom Institutional Allocation");
