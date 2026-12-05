@@ -64,6 +64,7 @@ export function WalletConnectModal({
 
   const applyInspectedWallet = async (address: string, labelPrefix: string) => {
     setEmptyNotice(null);
+    setErrorMessage(null);
     try {
       const response = await inspectWallet(address);
       if (response.has_holdings && Object.keys(response.portfolio || {}).length > 0) {
@@ -78,8 +79,8 @@ export function WalletConnectModal({
       setEmptyNotice(
         `No supported tokenized stocks or Base holdings detected in ${shortAddress(address)} yet.`
       );
-    } catch {
-      setErrorMessage("The wallet service did not respond. Please try again or load a demo portfolio.");
+    } catch (error) {
+      setErrorMessage(message(error, "The wallet service did not respond. Please try again or load a demo portfolio."));
     }
   };
 
