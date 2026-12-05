@@ -1404,9 +1404,6 @@
     }
 
     async function analyzePortfolio(weights, name) {
-      state.weights = weights;
-      state.portfolioName = name;
-      document.getElementById("activePortfolioTitle").textContent = name;
       document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
       try {
         const res = await fetch("/risk", {
@@ -1415,6 +1412,14 @@
           body: JSON.stringify({ weights, period: "2y" })
         });
         const data = await res.json();
+        if (!res.ok) {
+          document.getElementById("engineStatusText").textContent = "Analysis Failed";
+          alert(`Analysis failed: ${data.detail || "Check input weights"}`);
+          return;
+        }
+        state.weights = weights;
+        state.portfolioName = name;
+        document.getElementById("activePortfolioTitle").textContent = name;
         state.riskData = data;
         document.getElementById("engineStatusText").textContent = "Live Engine · Base Mainnet";
         renderAllViews(data);
