@@ -163,15 +163,21 @@ export function ShareScorecardModal({
   );
 
   const portfolioSeries = useMemo(() => {
-    const s = data.price_series?.["Portfolio"] || [];
-    return s.length > 2 ? s : [100, 104, 102, 109, 115, 112, 121, 128];
+    const s = data.price_series?.["Portfolio"] ?? [];
+    return s.length >= 2 && s.every(Number.isFinite) && s[0] > 0 ? s : [];
   }, [data.price_series]);
 
   const totalReturnPct = useMemo(() => {
-    const first = portfolioSeries[0] || 100;
-    const last = portfolioSeries[portfolioSeries.length - 1] || 100;
-    return (((last - first) / first) * 100).toFixed(1);
+    if (portfolioSeries.length < 2) return null;
+    const first = portfolioSeries[0];
+    const last = portfolioSeries[portfolioSeries.length - 1];
+    const pct = ((last - first) / first) * 100;
+    return Number.isFinite(pct) ? pct.toFixed(1) : null;
   }, [portfolioSeries]);
+  const totalReturnLabel =
+    totalReturnPct === null
+      ? "N/A"
+      : `${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`;
 
   const shareText = useMemo(() => {
     const tagLine = customHandle.trim()
@@ -195,7 +201,7 @@ export function ShareScorecardModal({
       return [
         `⚡ My Base RWA & Crypto portfolio just earned the "${archetype.title}" badge on AUREN with a ${data.score}/100 Risk Score.`,
         "",
-        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`,
+        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${totalReturnLabel}`,
         "",
         `Can your portfolio beat my risk-adjusted profile on @base? #StocksMaxxing`,
       ].join("\n");
@@ -223,7 +229,7 @@ export function ShareScorecardModal({
     topWeight,
     volatility,
     maxDrawdown,
-    totalReturnPct,
+    totalReturnLabel,
     sortedWeights,
   ]);
 
@@ -357,32 +363,41 @@ export function ShareScorecardModal({
       80,
       254
     );
-    ctx.fillStyle = Number(totalReturnPct) >= 0 ? "#36A879" : "#EF4444";
+    ctx.fillStyle =
+      totalReturnPct === null
+        ? "#9299A3"
+        : Number(totalReturnPct) >= 0 ? "#36A879" : "#EF4444";
     ctx.font = "bold 14px monospace";
     ctx.fillText(
-      `${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}% CUMULATIVE`,
+      `${totalReturnLabel} CUMULATIVE`,
       570,
       254
     );
 
     // Draw actual portfolio price series curve
-    const minP = Math.min(...portfolioSeries);
-    const maxP = Math.max(...portfolioSeries);
-    const plotX = 80,
-      plotY = 270,
-      plotW = 680,
-      plotH = 92;
+    if (totalReturnPct !== null) {
+      const minP = Math.min(...portfolioSeries);
+      const maxP = Math.max(...portfolioSeries);
+      const plotX = 80,
+        plotY = 270,
+        plotW = 680,
+        plotH = 92;
 
-    ctx.beginPath();
-    portfolioSeries.forEach((v, idx) => {
-      const px = plotX + (idx / (portfolioSeries.length - 1)) * plotW;
-      const py = plotY + plotH - ((v - minP) / (maxP - minP || 1)) * plotH;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
+      ctx.beginPath();
+      portfolioSeries.forEach((v, idx) => {
+        const px = plotX + (idx / (portfolioSeries.length - 1)) * plotW;
+        const py = plotY + plotH - ((v - minP) / (maxP - minP || 1)) * plotH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#9299A3";
+      ctx.font = "14px sans-serif";
+      ctx.fillText("Performance history unavailable", 80, 316);
+    }
 
     // 5. Right Side: Circular Dial Risk Score Gauge
     const levelColor =
@@ -664,8 +679,7 @@ export function ShareScorecardModal({
                   color: theme.accent,
                 }}
               >
-                {data.level} Risk · {Number(totalReturnPct) >= 0 ? "+" : ""}
-                {totalReturnPct}% 2Y
+                {data.level} Risk · {totalReturnLabel} 2Y
               </span>
             </div>
           </div>
