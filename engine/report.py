@@ -103,18 +103,31 @@ def _numbers(text: str) -> list[float]:
     return [float(m.replace(",", "")) for m in NUM.findall(text)]
 
 
+def _number_tokens(text: str) -> list[tuple[float, int]]:
+    """Return (value, decimal_places) pairs for every numeric token in text."""
+    out: list[tuple[float, int]] = []
+    for raw in NUM.findall(text):
+        decimals = len(raw.split(".", 1)[1]) if "." in raw else 0
+        out.append((float(raw.replace(",", "")), decimals))
+    return out
+
+
 def unverified_numbers(report: str, metrics: dict) -> list[float]:
     """Numbers in the report that do not appear in the metrics JSON.
     Fractions count as matching their percentage (0.34 matches 34).
-    Small whole numbers (1-10) and 100 are ignored."""
+    Small whole numbers (1-10) and 100 are ignored.
+    Matching tolerance scales with the reported decimal precision (0.51 * 10^-d)
+    so integer rounding (d=0 -> 0.51) still passes while fabricated decimals
+    such as HHI=0.76 vs 0.25 or r=0.96 vs 0.45 are caught."""
     allowed = set()
     for v in _numbers(json.dumps(metrics, default=str)):
         allowed.add(v)
         allowed.add(v * 100)
     bad = []
-    for v in _numbers(report):
-        if v == int(v) and (v <= 10 or v == 100):
+    for v, decimals in _number_tokens(report):
+        if decimals == 0 and v == int(v) and (v <= 10 or v == 100):
             continue
-        if not any(abs(v - a) <= 0.51 for a in allowed):
+        tol = 0.51 * (10 ** -decimals)
+        if not any(abs(v - a) <= tol for a in allowed):
             bad.append(v)
     return bad
