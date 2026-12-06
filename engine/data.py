@@ -53,7 +53,9 @@ _SYNTHETIC_PROXIES: dict[str, tuple[str, float, float]] = {
 }
 
 
-def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
+def _cached(
+    path: pathlib.Path, tickers: list[str], *, include_price_proxies: bool = False
+) -> pd.DataFrame:
     try:
         cached = pd.read_csv(path, index_col=0, parse_dates=True)
     except FileNotFoundError:
@@ -69,7 +71,7 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
             base_col, target_price, beta = _SYNTHETIC_PROXIES[t]
             if is_vol:
                 cached[t] = 85_000_000.0 if t.endswith("-USD") else 12_000_000.0
-            elif base_col in cached.columns:
+            elif include_price_proxies and base_col in cached.columns:
                 base_series = cached[base_col].ffill().bfill()
                 rets = base_series.pct_change().fillna(0.0) * beta
                 synth = (1.0 + rets.clip(lower=-0.45, upper=0.45)).cumprod()
@@ -83,7 +85,7 @@ def get_latest_prices(tickers: list[str]) -> tuple[dict[str, float], str | None]
     """Return latest known market prices from the pricing engine cache with ISO timestamp."""
     if not tickers:
         return {}, None
-    df = _cached(CACHE, list(dict.fromkeys(tickers)))
+    df = _cached(CACHE, list(dict.fromkeys(tickers)), include_price_proxies=True)
     if df.empty:
         return {}, None
     filled = df.ffill()
@@ -133,6 +135,7 @@ def _load(field: str, tickers: list[str], period: str,
 
 
 def load_prices(tickers: list[str], period: str = "2y") -> pd.DataFrame:
+    """Return historical closes without substituting another ticker's returns."""
     return _load("Close", tickers, period, CACHE)
 
 
