@@ -73,14 +73,15 @@ export function O1RebalanceModal({
   portfolioName,
   onApplyPortfolio,
 }: O1RebalanceModalProps) {
-  const [portfolioValue, setPortfolioValue] = useState(100000);
+  const [portfolioValue, setPortfolioValue] = useState("100000");
   const [plan, setPlan] = useState<O1RebalanceResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    const value = Number(portfolioValue);
+    if (!portfolioValue.trim() || !Number.isFinite(value)) return;
     let active = true;
-    setLoading(true);
 
     const apiBase =
       typeof window !== "undefined" &&
@@ -88,29 +89,33 @@ export function O1RebalanceModal({
         ? process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8080"
         : process.env.NEXT_PUBLIC_API_URL || "https://auren-api-8yrq.onrender.com";
 
-    fetch(`${apiBase}/rebalance`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        weights: data.normalized_weights,
-        portfolio_value: portfolioValue,
-        period: "2y",
-        builder_code:
-          (typeof window !== "undefined" && localStorage.getItem("auren_builder_code")) ||
-          "bc_auren",
-      }),
-    })
-      .then((r) => r.json())
-      .then((res: O1RebalanceResponse) => {
-        if (active && res && res.after) setPlan(res);
+    const timeout = setTimeout(() => {
+      setLoading(true);
+      fetch(`${apiBase}/rebalance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          weights: data.normalized_weights,
+          portfolio_value: Math.max(100, value),
+          period: "2y",
+          builder_code:
+            (typeof window !== "undefined" && localStorage.getItem("auren_builder_code")) ||
+            "bc_auren",
+        }),
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        .then((r) => r.json())
+        .then((res: O1RebalanceResponse) => {
+          if (active && res && res.after) setPlan(res);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 300);
 
     return () => {
       active = false;
+      clearTimeout(timeout);
     };
   }, [isOpen, data.normalized_weights, portfolioValue]);
 
@@ -191,7 +196,7 @@ export function O1RebalanceModal({
               <input
                 type="number"
                 value={portfolioValue}
-                onChange={(e) => setPortfolioValue(Math.max(100, Number(e.target.value) || 100000))}
+                onChange={(e) => setPortfolioValue(e.target.value)}
                 className="w-40 rounded border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-primary focus:border-gold focus:outline-none"
               />
             </div>
