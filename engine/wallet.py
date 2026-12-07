@@ -260,6 +260,11 @@ def wallet_holdings(
         price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
         multiplier = float(t.get("multiplier") or 1.0)
         shares = round(amount * multiplier, 6)
+        holding_ts = (
+            price_ts.get(ticker)
+            if hasattr(price_ts, "get")
+            else price_ts
+        )
         rows.append(
             {
                 "token": symbol,
@@ -270,7 +275,7 @@ def wallet_holdings(
                 "price": price,
                 "value": round(shares * price, 2),
                 "supported": ticker in supported,
-                "nav_updated": price_ts or t.get("nav_price_updated_at"),
+                "nav_updated": holding_ts or t.get("nav_price_updated_at"),
             }
         )
 
@@ -278,6 +283,11 @@ def wallet_holdings(
     eth_balance = get_native_eth_balance(wallet, rpc_pool)
     if eth_balance >= 0.0005:  # meaningful dust threshold
         eth_price = float(live_prices.get("ETH-USD") or 1850.0)
+        eth_ts = (
+            price_ts.get("ETH-USD")
+            if hasattr(price_ts, "get")
+            else price_ts
+        )
         rows.append(
             {
                 "token": "ETH",
@@ -288,7 +298,7 @@ def wallet_holdings(
                 "price": eth_price,
                 "value": round(eth_balance * eth_price, 2),
                 "supported": "ETH-USD" in supported,
-                "nav_updated": price_ts,
+                "nav_updated": eth_ts,
             }
         )
 
