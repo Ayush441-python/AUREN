@@ -8,7 +8,6 @@ import {
   Loader2,
   RefreshCw,
   ShieldCheck,
-  TrendingDown,
 } from "lucide-react";
 import type { RiskAnalysis } from "@/lib/types";
 import { formatPercent } from "@/lib/format";
@@ -53,6 +52,7 @@ interface O1RebalanceResponse {
     top_weight: number;
   };
   score_reduction: number;
+  score_change?: number;
   target_weights: Record<string, number>;
   trades: O1TradeLeg[];
   o1_order_bundle: Record<string, unknown>;
@@ -120,6 +120,7 @@ export function O1RebalanceModal({
     onClose();
   };
 
+  const scoreChange = plan ? (plan.score_change ?? plan.after.score - plan.before.score) : 0;
   return (
     <Dialog
       open={isOpen}
@@ -166,10 +167,10 @@ export function O1RebalanceModal({
 
               <div className="rounded-xl border border-gold/40 bg-gold/10 p-4">
                 <span className="font-mono text-[0.6rem] uppercase tracking-wider text-gold">
-                  Risk Score Reduction
+                  Risk Score Change
                 </span>
                 <div className="mt-2 flex items-center gap-2 font-mono text-2xl font-bold text-highlight">
-                  <TrendingDown className="h-5 w-5 text-positive" />-{plan.score_reduction} pts
+                  {scoreChange.toLocaleString("en-US", { signDisplay: "exceptZero" })} pts
                 </div>
                 <p className="mt-1 font-mono text-[0.68rem] text-muted">
                   Vol: {formatPercent(plan.before.volatility, 1)} →{" "}

@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app, _normalize_and_validate_weights
@@ -208,6 +209,26 @@ def test_erc8021_builder_code_encoding_and_decoding():
     assert dec_data["erc8021_verified"] is True
     assert dec_data["builder_code"] == "bc_c4zqoeov"
     assert dec_data["is_auren_audit"] is True
+
+
+@pytest.mark.parametrize(("weights", "before", "after"), [
+    ({"GLD": 25, "USDC": 25, "AAPL": 25, "NVDA": 25}, 0, 15),
+    ({"NVDA": 100}, 50, 35),
+    ({"GLD": 20, "USDC": 20, "AAPL": 20, "NVDA": 20, "XOM": 20}, 0, 0),
+])
+def test_rebalance_score_change(monkeypatch, weights, before, after):
+    # Constant prices isolate allocation rules from returns and market data.
+    def flat_prices(tickers, period):
+        return pd.DataFrame(100.0, index=pd.bdate_range("2025-01-01", periods=40), columns=tickers)
+
+    monkeypatch.setattr("backend.app.main.load_prices", flat_prices)
+    monkeypatch.setattr("engine.o1_exchange.fetch_o1_alpha_tokens", lambda network_id: {"tokens": []})
+    response = client.post("/rebalance", json={"weights": weights})
+    assert response.status_code == 200
+    plan = response.json()
+    assert (plan["before"]["score"], plan["after"]["score"]) == (before, after)
+    assert plan["score_change"] == after - before
+    assert plan["score_reduction"] == max(0, before - after)
 
 
 def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():

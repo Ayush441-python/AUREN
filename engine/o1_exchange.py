@@ -269,6 +269,7 @@ def build_o1_rebalance_plan(
     # Sort SELL trims first, then BUY rotations by dollar size
     trades.sort(key=lambda x: (0 if x["action"] == "SELL" else 1, -x["trade_usd"]))
 
+    score_change = int(after_risk["score"]) - int(before_risk["score"])
     return {
         "network_id": BASE_NETWORK_ID,
         "portfolio_value": portfolio_value,
@@ -292,7 +293,8 @@ def build_o1_rebalance_plan(
             "top_weight": after_risk["concentration"]["top_weight"],
             "reasons": after_risk.get("reasons", []),
         },
-        "score_reduction": max(0, int(before_risk["score"]) - int(after_risk["score"])),
+        "score_change": score_change,
+        "score_reduction": max(0, -score_change),
         "target_weights": after_w,
         "trades": trades,
         "o1_order_bundle": {
