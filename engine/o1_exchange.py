@@ -197,7 +197,6 @@ def build_o1_rebalance_plan(
 
     all_tickers = sorted(set(before_w.keys()) | set(after_w.keys()))
     trades: List[Dict[str, Any]] = []
-    orders: List[Dict[str, Any]] = []
 
     erc8021_suffix = encode_erc8021_suffix(builder_code)
 
@@ -246,8 +245,6 @@ def build_o1_rebalance_plan(
             "erc8021BuilderCode": builder_code.strip(),
             "erc8021DataSuffix": f"0x{erc8021_suffix}" if erc8021_suffix else None,
         }
-        orders.append(order_payload)
-
         trades.append(
             {
                 "action": action,
@@ -302,7 +299,7 @@ def build_o1_rebalance_plan(
             "networkId": BASE_NETWORK_ID,
             "mevProtection": True,
             "permit2": True,
-            "orders": orders,
+            "orders": [trade["o1_order_payload"] for trade in trades],
         },
     }
 
