@@ -250,3 +250,27 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
 
 
 
+
+
+def test_decode_erc8021_malformed_hex_and_non_ascii_resilience():
+    # 1. Unhandled ValueError on malformed length or builder code hex -> should return 200 with unverified
+    res = client.post("/attest/decode", json={"calldata": "0xzzzz0080218021802180218021802180218021"})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["erc8021_verified"] is False
+    assert data["builder_code"] is None
+
+    res = client.post("/attest/decode", json={"calldata": "0xzz010080218021802180218021802180218021"})
+    assert res.status_code == 200
+    assert res.json()["erc8021_verified"] is False
+
+    # 2. Non-ASCII byte should NOT be verified
+    res = client.post("/attest/decode", json={"calldata": "0xff010080218021802180218021802180218021"})
+    assert res.status_code == 200
+    assert res.json()["erc8021_verified"] is False
+    assert res.json()["builder_code"] is None
+
+    # 3. Odd-length calldata
+    res = client.post("/attest/decode", json={"calldata": "0xabc"})
+    assert res.status_code == 200
+    assert res.json()["erc8021_verified"] is False
