@@ -380,18 +380,24 @@ def decode_erc8021_calldata(calldata_hex: str) -> Dict[str, Any]:
     builder_code: Optional[str] = None
     payload_hex = raw
 
-    if has_marker and len(raw) >= 36:
+    if has_marker and len(raw) >= 36 and len(raw) % 2 == 0:
         without_marker = raw[:-32]
         schema_id = without_marker[-2:]
         len_hex = without_marker[-4:-2]
         if schema_id == "00":
-            code_len = int(len_hex, 16)
-            code_hex_chars = code_len * 2
-            body = without_marker[:-4]
-            if len(body) >= code_hex_chars:
-                code_hex = body[-code_hex_chars:] if code_hex_chars > 0 else ""
-                builder_code = bytes.fromhex(code_hex).decode("ascii", errors="replace")
-                payload_hex = body[:-code_hex_chars] if code_hex_chars > 0 else body
+            try:
+                code_len = int(len_hex, 16)
+                code_hex_chars = code_len * 2
+                body = without_marker[:-4]
+                if code_len > 0 and len(body) >= code_hex_chars:
+                    code_hex = body[-code_hex_chars:]
+                    code_bytes = bytes.fromhex(code_hex)
+                    decoded_code = code_bytes.decode("ascii")
+                    if decoded_code.strip() and all(0x20 <= b <= 0x7E for b in code_bytes):
+                        builder_code = decoded_code
+                        payload_hex = body[:-code_hex_chars]
+            except (ValueError, UnicodeDecodeError):
+                builder_code = None
 
     try:
         payload_text = bytes.fromhex(payload_hex).decode("utf-8", errors="replace")
