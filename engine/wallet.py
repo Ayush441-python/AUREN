@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import pandas as pd
 import requests
 
-from engine.data import get_latest_prices
+from engine.data import get_latest_prices_with_timestamps
 
 logger = logging.getLogger("auren-wallet")
 
@@ -246,7 +246,7 @@ def wallet_holdings(
             if tk:
                 needed_tickers.append(tk)
 
-    live_prices, price_ts = get_latest_prices(needed_tickers)
+    live_prices, ticker_ts, price_ts = get_latest_prices_with_timestamps(needed_tickers)
 
     rows: List[Dict[str, Any]] = []
 
@@ -270,7 +270,7 @@ def wallet_holdings(
                 "price": price,
                 "value": round(shares * price, 2),
                 "supported": ticker in supported,
-                "nav_updated": price_ts or t.get("nav_price_updated_at"),
+                "nav_updated": ticker_ts.get(ticker) or price_ts or t.get("nav_price_updated_at"),
             }
         )
 
@@ -288,7 +288,7 @@ def wallet_holdings(
                 "price": eth_price,
                 "value": round(eth_balance * eth_price, 2),
                 "supported": "ETH-USD" in supported,
-                "nav_updated": price_ts,
+                "nav_updated": ticker_ts.get("ETH-USD") or price_ts,
             }
         )
 
