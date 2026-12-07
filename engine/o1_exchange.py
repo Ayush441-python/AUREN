@@ -78,8 +78,12 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
         logger.info(f"o1 Alpha Token API unreachable ({e}); using verified Base 8453 registry fallback.")
 
     if not raw_addresses:
-        source = "verified_base_8453_fallback"
-        raw_addresses = list(catalog.keys())
+        if network_id == BASE_NETWORK_ID:
+            source = "verified_base_8453_fallback"
+            raw_addresses = list(catalog.keys())
+        else:
+            source = "upstream_unavailable"
+            raw_addresses = []
 
     # Deduplicate preserving first ranked occurrence (per o1 Alpha spec)
     seen = set()
@@ -89,24 +93,25 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
             seen.add(addr)
             ranked_addresses.append(addr)
 
-    # Also ensure our verified B20 & Base ecosystem contracts are represented in the enriched view
-    for addr in catalog:
-        if addr not in seen:
-            seen.add(addr)
-            ranked_addresses.append(addr)
+    # Ensure our verified B20 & Base ecosystem contracts are represented only for Base Mainnet
+    if network_id == BASE_NETWORK_ID:
+        for addr in catalog:
+            if addr not in seen:
+                seen.add(addr)
+                ranked_addresses.append(addr)
 
     enriched: List[Dict[str, Any]] = []
     for idx, addr in enumerate(ranked_addresses[:100], start=1):
-        meta = catalog.get(addr)
+        meta = catalog.get(addr) if network_id == BASE_NETWORK_ID else None
         enriched.append(
             {
                 "alpha_rank": idx,
                 "contract_address": addr,
                 "symbol": meta["symbol"] if meta else f"TOKEN_{addr[:6]}",
                 "ticker": meta["ticker"] if meta else None,
-                "name": meta["name"] if meta else "Base Alpha Asset",
+                "name": meta["name"] if meta else ("Base Alpha Asset" if network_id == BASE_NETWORK_ID else f"Chain {network_id} Alpha Asset"),
                 "decimals": meta["decimals"] if meta else 18,
-                "is_b20_stock": meta["is_b20_stock"] if meta else addr.startswith("0xb20"),
+                "is_b20_stock": meta["is_b20_stock"] if meta else (addr.startswith("0xb20") if network_id == BASE_NETWORK_ID else False),
                 "auren_supported": meta is not None,
                 "o1_terminal_url": f"{O1_TERMINAL_BASE_URL}/?networkId={network_id}&token={addr}",
             }
