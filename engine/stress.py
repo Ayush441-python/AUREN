@@ -16,7 +16,8 @@ SCENARIOS = {
         "Software & Cybersecurity": -0.15, "Internet & Communication": -0.10,
         "Consumer & Retail": -0.10, "Healthcare & Biotechnology": -0.08,
         "Industrial & Energy": -0.08, "Financials": -0.10,
-        "Crypto": -0.30, "Gold": 0.03,
+        "Broad Market ETFs": -0.12, "Bonds & Fixed Income": 0.02,
+        "Gold & Commodities": 0.03, "Crypto": -0.30, "Cash & Stablecoins": 0.0,
     },
 }
 
