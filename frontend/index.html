@@ -1404,9 +1404,6 @@
     }
 
     async function analyzePortfolio(weights, name) {
-      state.weights = weights;
-      state.portfolioName = name;
-      document.getElementById("activePortfolioTitle").textContent = name;
       document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
       try {
         const res = await fetch("/risk", {
@@ -1415,6 +1412,14 @@
           body: JSON.stringify({ weights, period: "2y" })
         });
         const data = await res.json();
+        if (!res.ok) {
+          document.getElementById("engineStatusText").textContent = "Analysis Failed";
+          alert(`Analysis failed: ${data.detail || "Check input weights"}`);
+          return;
+        }
+        state.weights = weights;
+        state.portfolioName = name;
+        document.getElementById("activePortfolioTitle").textContent = name;
         state.riskData = data;
         document.getElementById("engineStatusText").textContent = "Live Engine · Base Mainnet";
         renderAllViews(data);
@@ -1551,15 +1556,17 @@
       const box = document.getElementById("overviewStressBars");
       box.innerHTML = Object.entries(d.stress).map(([name, val]) => {
         const pct = (val * 100).toFixed(1);
+        const sign = val > 0 ? "+" : "";
+        const color = val > 0 ? "var(--positive)" : val < 0 ? "var(--negative)" : "var(--muted)";
         const width = Math.min(100, Math.abs(val * 100) * 2.2);
         return `
           <div style="margin-bottom:13px;">
             <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:5px;">
               <span>${name}</span>
-              <span class="mono" style="color:var(--negative);font-weight:700;">${pct}%</span>
+              <span class="mono" style="color:${color};font-weight:700;">${sign}${pct}%</span>
             </div>
             <div style="height:7px;background:var(--obsidian);border-radius:999px;overflow:hidden;">
-              <div style="width:${width}%;height:100%;background:var(--negative);border-radius:999px;"></div>
+              <div style="width:${width}%;height:100%;background:${color};border-radius:999px;"></div>
             </div>
           </div>
         `;
@@ -1622,7 +1629,7 @@
       document.getElementById("slCryptoVal").textContent = `${Math.round(cryptoShock * 100)}%`;
 
       const exp = state.riskData.sector_exposure || {};
-      const techWeight = (exp["Big Tech"] || 0) + (exp["AI & Semiconductors"] || 0) + (exp["Software & Cybersecurity"] || 0);
+      const techWeight = (exp["Big Tech"] || 0) + (exp["AI & Semiconductors"] || 0);
       const cryptoWeight = exp["Crypto"] || 0;
       const impact = techWeight * techShock + cryptoWeight * cryptoShock;
       const dollars = Math.round(portVal * impact);
@@ -2200,9 +2207,9 @@
       // 6. Stacked Allocation Bar & Legend
       let bx = 60;
       sorted.forEach(([, w], idx) => {
-        const sw = Math.max(10, w * 1080);
+        const sw = Math.max(0, Math.min(w * 1080, 1140 - bx));
         ctx.fillStyle = ALLOC_PALETTE[idx % ALLOC_PALETTE.length];
-        ctx.fillRect(bx, 398, Math.min(sw, 1140 - bx), 15);
+        ctx.fillRect(bx, 398, sw, 15);
         bx += sw;
       });
       let lx = 60;
