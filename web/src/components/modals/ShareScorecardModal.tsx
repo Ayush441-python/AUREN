@@ -12,7 +12,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { RiskAnalysis } from "@/lib/types";
-import { formatNumber, formatPercent, formatSignedPercent } from "@/lib/format";
+import {
+  buildPassportAllocations,
+  formatAllocationShare,
+  formatNumber,
+  formatPercent,
+  formatSignedPercent,
+} from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 
@@ -154,11 +160,8 @@ export function ShareScorecardModal({
   const volatility = formatPercent(data.volatility, 1);
   const maxDrawdown = formatSignedPercent(data.max_drawdown, 1);
 
-  const sortedWeights = useMemo(
-    () =>
-      Object.entries(data.normalized_weights)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5),
+  const displayWeights = useMemo(
+    () => buildPassportAllocations(data.normalized_weights, PALETTE_COLORS.length),
     [data.normalized_weights]
   );
 
@@ -206,7 +209,7 @@ export function ShareScorecardModal({
       `${tagLine}`,
       "",
       `📊 Risk Score: ${data.score}/100 (${data.level})`,
-      `💎 Allocation: ${sortedWeights.map(([t, w]) => `${t} ${Math.round(w * 100)}%`).join(" · ")}`,
+      `💎 Allocation: ${displayWeights.map(([t, w]) => `${t} ${formatAllocationShare(w)}`).join(" · ")}`,
       `📉 Max Drawdown: ${maxDrawdown} | ⚡ Ann. Vol: ${volatility}`,
       "",
       `Deterministic B20 Tokenized Stock & DeFi risk engine on @base #StocksMaxxing`,
@@ -224,7 +227,7 @@ export function ShareScorecardModal({
     volatility,
     maxDrawdown,
     totalReturnPct,
-    sortedWeights,
+    displayWeights,
   ]);
 
   const getShareUrl = () => {
@@ -436,23 +439,29 @@ export function ShareScorecardModal({
     const barY = 400,
       barW = 1080,
       barH = 16;
-    sortedWeights.forEach(([, weight], idx) => {
-      const segW = Math.max(8, weight * barW);
+    displayWeights.forEach(([, weight], idx) => {
+      const segW = weight * barW;
       ctx.fillStyle = PALETTE_COLORS[idx % PALETTE_COLORS.length];
-      ctx.fillRect(barX, barY, Math.min(segW, 1140 - barX), barH);
+      ctx.fillRect(barX, barY, Math.max(0, Math.min(segW, 1140 - barX)), barH);
       barX += segW;
     });
 
     // Legend Pills under bar
     let pillX = 60;
-    sortedWeights.forEach(([ticker, weight], idx) => {
-      ctx.fillStyle = PALETTE_COLORS[idx % PALETTE_COLORS.length];
-      ctx.fillRect(pillX, 428, 10, 10);
-      ctx.fillStyle = "#F4F2ED";
+    let pillY = 428;
+    displayWeights.forEach(([ticker, weight], idx) => {
+      const label = `${ticker} ${formatAllocationShare(weight)}`;
       ctx.font = "bold 13px monospace";
-      const label = `${ticker} ${Math.round(weight * 100)}%`;
-      ctx.fillText(label, pillX + 16, 438);
-      pillX += ctx.measureText(label).width + 44;
+      const itemW = 16 + ctx.measureText(label).width + 28;
+      if (pillX > 60 && pillX + itemW > 1140) {
+        pillX = 60;
+        pillY += 16;
+      }
+      ctx.fillStyle = PALETTE_COLORS[idx % PALETTE_COLORS.length];
+      ctx.fillRect(pillX, pillY, 10, 10);
+      ctx.fillStyle = "#F4F2ED";
+      ctx.fillText(label, pillX + 16, pillY + 10);
+      pillX += itemW;
     });
 
     // 7. Bottom 4 Telemetry Metrics Strip
@@ -613,19 +622,19 @@ export function ShareScorecardModal({
 
               {/* Stacked Proportional Bar */}
               <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-black/50">
-                {sortedWeights.map(([tk, w], idx) => (
+                {displayWeights.map(([tk, w], idx) => (
                   <div
                     key={tk}
                     style={{
-                      width: `${Math.round(w * 100)}%`,
+                      width: `${w * 100}%`,
                       backgroundColor: PALETTE_COLORS[idx % PALETTE_COLORS.length],
                     }}
-                    title={`${tk}: ${Math.round(w * 100)}%`}
+                    title={`${tk}: ${formatAllocationShare(w)}`}
                   />
                 ))}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                {sortedWeights.map(([tk, w], idx) => (
+                {displayWeights.map(([tk, w], idx) => (
                   <span
                     key={tk}
                     className="flex items-center gap-1 font-mono text-[0.62rem] text-primary"
@@ -636,7 +645,7 @@ export function ShareScorecardModal({
                         backgroundColor: PALETTE_COLORS[idx % PALETTE_COLORS.length],
                       }}
                     />
-                    {tk} {Math.round(w * 100)}%
+                    {tk} {formatAllocationShare(w)}
                   </span>
                 ))}
               </div>
@@ -753,4 +762,4 @@ export function ShareScorecardModal({
       </div>
     </Dialog>
   );
-}
+    }
