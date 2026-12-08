@@ -276,7 +276,7 @@ def wallet_holdings(
 
     # Check native ETH balance with dynamic cached price from pricing engine
     eth_balance = get_native_eth_balance(wallet, rpc_pool)
-    if eth_balance >= 0.0005:  # meaningful dust threshold
+    if eth_balance > 0:
         eth_price = float(live_prices.get("ETH-USD") or 1850.0)
         rows.append(
             {
