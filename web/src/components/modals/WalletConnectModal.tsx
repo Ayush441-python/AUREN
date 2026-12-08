@@ -64,6 +64,7 @@ export function WalletConnectModal({
 
   const applyInspectedWallet = async (address: string, labelPrefix: string) => {
     setEmptyNotice(null);
+    setErrorMessage(null);
     try {
       const response = await inspectWallet(address);
       if (response.has_holdings && Object.keys(response.portfolio || {}).length > 0) {
@@ -74,13 +75,12 @@ export function WalletConnectModal({
         onClose();
         return;
       }
-      // Wallet has no supported holdings: connect as empty wallet with zero statistics
-      onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
-      onClose();
-    } catch {
-      // In case backend is asleep or times out, still allow user to connect their wallet address with empty statistics
-      onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
-      onClose();
+      // Wallet has no supported holdings: show notice and keep modal open
+      setEmptyNotice(
+        `No supported tokenized stocks or Base holdings detected in ${shortAddress(address)} yet.`
+      );
+    } catch (error) {
+      setErrorMessage(message(error, "The wallet service did not respond. Please try again or load a demo portfolio."));
     }
   };
 
