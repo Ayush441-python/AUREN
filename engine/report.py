@@ -41,8 +41,9 @@ def _sanitize_for_report(metrics: dict) -> dict:
 
 
 def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
-              timeout: int = 120) -> str:
-    """Call any OpenAI-compatible chat endpoint (Groq, Ollama, OpenRouter, ...)."""
+              timeout: int = 120) -> tuple[str, str]:
+    """Call any OpenAI-compatible chat endpoint (Groq, Ollama, OpenRouter, ...).
+    Returns (report_text, successful_model)."""
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
@@ -57,8 +58,9 @@ def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
         {"role": "user", "content": f"Portfolio metrics JSON:\n{json.dumps(clean_metrics, default=str)}"},
     ]
 
+    target_model = model or ("llama-3.3-70b-versatile" if is_groq else "gpt-4o-mini")
     payload: dict = {
-        "model": model or ("llama-3.3-70b-versatile" if is_groq else "gpt-4o-mini"),
+        "model": target_model,
         "messages": messages,
         "temperature": 0.3,
         "max_tokens": 2048,
@@ -90,13 +92,13 @@ def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
                 msg = fb_r.json()["choices"][0]["message"]
                 text = clean_output(msg.get("content") or "")
                 if text:
-                    return text
+                    return text, "llama-3.3-70b-versatile"
         raise RuntimeError(f"LLM HTTP {r.status_code}: {detail or r.reason}")
     msg = r.json()["choices"][0]["message"]
     text = clean_output(msg.get("content") or "")
     if not text:
         raise RuntimeError("The model returned an empty answer")
-    return text
+    return text, target_model
 
 
 def _numbers(text: str) -> list[float]:

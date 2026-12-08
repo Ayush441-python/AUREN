@@ -289,11 +289,11 @@ def generate_report_narrative(metrics: dict, model: str, base_url: str, api_key:
         )
 
     try:
-        report_text = ai_report(metrics, base_url=base_url, api_key=api_key, model=model)
+        report_text, actual_model = ai_report(metrics, base_url=base_url, api_key=api_key, model=model)
         unverified = unverified_numbers(report_text, metrics)
         return {
             "report": report_text,
-            "model": model,
+            "model": actual_model,
             "unverified_numbers": unverified,
             "disclaimer": "Analytics only, not investment advice. Past data does not predict the future.",
         }
