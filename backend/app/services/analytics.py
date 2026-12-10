@@ -185,6 +185,10 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
         "max_drawdown": round(mdd, 4),
         "sector_exposure": {k: round(v, 4) for k, v in exposure.to_dict().items()},
         "correlated_pairs": pairs,
+        "high_correlation_pairs": [
+            {"asset_a": p[0], "asset_b": p[1], "correlation": round(float(p[2]), 4)}
+            for p in pairs
+        ],
         "stress": {name: round(stress(w, s), 4) for name, s in SCENARIOS.items()},
         "worst_historical_periods": {
             k: round(finite(v), 4) if isinstance(v, (int, float)) else v
