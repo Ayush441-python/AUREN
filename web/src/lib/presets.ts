@@ -76,3 +76,17 @@ export const PRESETS: Record<string, PresetPortfolio> = {
 };
 
 export const DEFAULT_PRESET_KEY = "Balanced Tech & Crypto";
+
+export function presetWeights(preset: PresetPortfolio): Record<string, number> {
+  const total = preset.holdings.reduce((sum, [, weight]) => sum + weight, 0) || 1;
+  return Object.fromEntries(preset.holdings.map(([ticker, weight]) => [ticker, weight / total]));
+}
+
+export function getPresetByName(nameOrId: string): PresetPortfolio | undefined {
+  if (PRESETS[nameOrId]) return PRESETS[nameOrId];
+  const normalized = nameOrId.trim().toLowerCase();
+  return Object.values(PRESETS).find(
+    (p) => p.name.trim().toLowerCase() === normalized
+  );
+}
+

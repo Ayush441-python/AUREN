@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BASE_PORTFOLIO_ANALYSIS, EMPTY_PORTFOLIO_ANALYSIS } from "@/lib/mock";
 import { calculateRisk } from "@/lib/api";
 import { useWallet } from "@/lib/useWallet";
+import { getPresetByName, presetWeights } from "@/lib/presets";
 import type { RiskAnalysis } from "@/lib/types";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { OverviewView } from "@/components/views/OverviewView";
@@ -43,6 +44,7 @@ export interface WorkstationProps {
   initialTab?: NavItemKey;
   openBuilder?: boolean;
   portfolioId?: string;
+  initialWeights?: Record<string, number>;
 }
 
 const ALL_NAV_TABS: NavItemKey[] = [
@@ -76,6 +78,7 @@ export function Workstation({
   initialTab = "overview",
   openBuilder = false,
   portfolioId,
+  initialWeights,
 }: WorkstationProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<NavItemKey>(initialTab);
@@ -91,9 +94,28 @@ export function Workstation({
   const [simulation, setSimulation] = useState<SimulationComparison | null>(null);
 
   const wallet = useWallet();
+
+  const matchedPreset = useMemo(() => {
+    return portfolioId ? getPresetByName(portfolioId) : undefined;
+  }, [portfolioId]);
+
+  const resolvedInitialWeights = useMemo(() => {
+    if (initialWeights && Object.keys(initialWeights).length > 0) {
+      return initialWeights;
+    }
+    if (matchedPreset) {
+      return presetWeights(matchedPreset);
+    }
+    return BASE_PORTFOLIO_ANALYSIS.normalized_weights;
+  }, [initialWeights, matchedPreset]);
+
   const portfolioName =
     customPortfolioName ??
-    (portfolioId ? `Portfolio ${portfolioId}` : "Balanced Multi-Asset");
+    (matchedPreset
+      ? matchedPreset.name
+      : portfolioId
+      ? portfolioId
+      : "Balanced Multi-Asset");
 
   const buildHref = useCallback(
     (tab: NavItemKey) => {
@@ -121,12 +143,21 @@ export function Workstation({
 
   useEffect(() => {
     let active = true;
-    calculateRisk(BASE_PORTFOLIO_ANALYSIS.normalized_weights)
+
+    if (portfolioId && !matchedPreset && (!initialWeights || Object.keys(initialWeights).length === 0)) {
+      setError(
+        `Unable to restore shared portfolio "${portfolioId}": configuration not found. Showing the default multi-asset reference portfolio.`
+      );
+    }
+
+    calculateRisk(resolvedInitialWeights)
       .then((live) => {
         if (!active || !live || typeof live.score !== "number") return;
         setData(live);
         setDataStatus("live");
-        setError(null);
+        if (matchedPreset || initialWeights) {
+          setError(null);
+        }
       })
       .catch((loadError: unknown) => {
         if (!active) return;
@@ -144,7 +175,7 @@ export function Workstation({
     return () => {
       active = false;
     };
-  }, []);
+  }, [resolvedInitialWeights, matchedPreset, portfolioId, initialWeights]);
 
   const handleApplyPortfolio = useCallback(
     async (weights: Record<string, number>, name: string) => {
