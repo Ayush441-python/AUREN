@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Activity, RotateCcw } from "lucide-react";
 import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -37,6 +37,10 @@ export function StressView({
     source: RiskAnalysis;
     weights: Record<string, number>;
   } | null>(null);
+
+  useEffect(() => {
+    setSandbox(null);
+  }, [data]);
 
   const weights = sandbox?.source === data ? sandbox.weights : data.normalized_weights;
 
@@ -78,6 +82,7 @@ export function StressView({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {error && <span className="text-negative text-xs font-bold">{error}</span>}
           <RiskBadge level={data.level} score={data.score} />
           {worstScenario && (
             <span className="rounded border border-negative/30 bg-negative/10 px-2.5 py-1 font-mono text-xs font-semibold text-negative">
