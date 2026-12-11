@@ -147,6 +147,86 @@ pytest
 
 ---
 
+## Risk Monitor (scripts/risk_monitor.py)
+
+Monitor Auren portfolio risk with Python 3.10+ and the standard library. No
+installation or API key is required. The script checks `GET /healthz`, then sends
+`POST /risk` with `{"weights": portfolio}` for each portfolio. The default API is
+`https://auren-api-8yrq.onrender.com`.
+
+
+```sh
+python3 scripts/risk_monitor.py
+python3 scripts/risk_monitor.py --portfolio 'income={"SPY":0.6,"GLD":0.4}' \
+  --portfolio 'gold={"GLD":1}'
+python3 scripts/risk_monitor.py --api-base https://auren-api-8yrq.onrender.com \
+  --state auren_monitor_state.json --timeout 30 --json
+python3 -m unittest tests.test_risk_monitor -v
+```
+
+Each run includes these built-ins:
+
+| Portfolio | Weights |
+| --- | --- |
+| `tech-heavy` | NVDA 0.3, MSFT 0.3, AAPL 0.2, SPY 0.2 |
+| `crypto-core` | BTC-USD 0.5, ETH-USD 0.3, SPY 0.2 |
+| `balanced` | SPY 0.4, GLD 0.2, MSFT 0.2, BTC-USD 0.2 |
+
+`--portfolio NAME=JSON` is repeatable and adds to the built-ins. Reusing a name
+replaces that portfolio. Weights must be finite, nonnegative numbers, with at
+least one positive weight; they are sent as provided. `--timeout` is the timeout
+in seconds for each request (default: 30). `--json` prints one structured JSON
+report instead of the console report.
+
+The state file defaults to `auren_monitor_state.json` relative to the current
+working directory. It maps portfolio names to `{score, timestamp, runs}`;
+timestamps use UTC and `runs` counts successful score observations. Missing files
+start a new baseline. A first observation has `drift=null` and is stable.
+Subsequent drift is the new score minus the previously saved score:
+
+| Absolute drift | Classification |
+| --- | --- |
+| Less than 2 | Stable |
+| 2 through 5, inclusive | Watch |
+| Greater than 5 | Alert |
+
+Both increases and decreases can trigger alerts. Successful observations update
+the state even during an alert. Failed portfolios retain their previous state;
+portfolios omitted from a later invocation also retain their saved entries.
+State writes use an atomic replacement. Invalid state is reported and left
+untouched.
+
+Scores are accepted as finite numbers or numeric strings under `score`,
+`risk_score`, or `riskScore`, either at the top level or inside `data` or `result`.
+Missing scores report the raw response keys. HTTP, connection, and non-JSON
+errors appear in the report. Health failures include unsuccessful requests and
+explicit unhealthy indicators in a JSON response.
+
+Exit codes:
+
+- `0`: Health passed and no portfolio triggered an alert. A watch classification
+  alone exits `0`.
+- `2`: Any alert or health failure. Invalid CLI arguments also exit `2`.
+
+Portfolio and state errors appear in the report but do not change the exit code;
+use the report to distinguish successful scores from missing observations.
+
+Example console output after a previous successful run (illustrative scores):
+
+```text
+Health: OK
+tech-heavy: score=48.20 drift=+1.20 STABLE runs=2
+crypto-core: score=72.50 drift=+5.50 ALERT runs=2
+balanced: score=35.00 drift=-2.00 WATCH runs=2
+State: auren_monitor_state.json
+```
+
+The example exits `2` because `crypto-core` triggered an alert. On a first run,
+the drift field reads `n/a (first run)`. The unittest suite mocks all HTTP calls
+and makes no network requests.
+
+---
+
 ## Disclaimer
 
 **Analytics only, not investment advice.** Past performance and statistical correlations do not guarantee future results. AUREN never provides buy, sell, or individualized investment advice.
