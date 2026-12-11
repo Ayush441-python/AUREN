@@ -13,6 +13,10 @@ ROOT = pathlib.Path(__file__).parent.parent / "data"
 CACHE = ROOT / "prices.csv"
 VOL_CACHE = ROOT / "volume.csv"
 
+# Dollar-pegged stablecoins. Never query Yahoo for these raw tickers:
+# "USDC" on Yahoo is not USD Coin, it is US Data Corp (OTC).
+STABLECOINS = {"USDC", "USDT", "DAI", "USD", "BUSD"}
+
 # In-memory cache so /risk, /liquidity and the what-if tab do not each hit
 # Yahoo Finance again for the same tickers (slow, and Yahoo rate-limits).
 TTL_SECONDS = 3600
@@ -22,6 +26,9 @@ _lock = threading.Lock()
 
 def _download(field: str, tickers: list[str], period: str) -> pd.DataFrame | None:
     if yf is None:
+        return None
+    tickers = [t for t in tickers if t not in STABLECOINS]
+    if not tickers:
         return None
     try:
         df = yf.download(tickers, period=period, auto_adjust=True,
@@ -63,7 +70,7 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
     for t in tickers:
         if t in cached.columns:
             continue
-        if t in {"USDC", "USDT", "DAI"}:
+        if t in STABLECOINS:
             cached[t] = 5_000_000_000.0 if is_vol else 1.0
         elif t in _SYNTHETIC_PROXIES:
             base_col, target_price, beta = _SYNTHETIC_PROXIES[t]

@@ -1,5 +1,7 @@
 import pandas as pd
 
+from engine.data import STABLECOINS
+
 
 def avg_daily_value(prices: pd.DataFrame, volumes: pd.DataFrame,
                     window: int = 30) -> pd.Series:
@@ -11,7 +13,7 @@ def avg_daily_value(prices: pd.DataFrame, volumes: pd.DataFrame,
         if t not in volumes.columns:
             continue
         vol = volumes[t].dropna()
-        traded = vol if t.endswith("-USD") else (prices[t] * vol).dropna()
+        traded = vol if (t.endswith("-USD") or t in STABLECOINS) else (prices[t] * vol).dropna()
         out[t] = float(traded.tail(window).mean())
     return pd.Series(out, dtype=float)
 
