@@ -1550,16 +1550,20 @@
     function renderStressBars(d) {
       const box = document.getElementById("overviewStressBars");
       box.innerHTML = Object.entries(d.stress).map(([name, val]) => {
-        const pct = (val * 100).toFixed(1);
-        const width = Math.min(100, Math.abs(val * 100) * 2.2);
+        const pct = (val > 0 ? "+" : "") + (val * 100).toFixed(1);
+        const color = val > 0 ? "var(--positive)" : val < 0 ? "var(--negative)" : "var(--muted)";
+        // Each half of the track represents a 100% change from the center.
+        const width = Math.min(1, Math.abs(val)) * 50;
+        const anchor = val < 0 ? "right" : "left";
         return `
           <div style="margin-bottom:13px;">
             <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:5px;">
               <span>${name}</span>
-              <span class="mono" style="color:var(--negative);font-weight:700;">${pct}%</span>
+              <span class="mono" style="color:${color};font-weight:700;">${pct}%</span>
             </div>
-            <div style="height:7px;background:var(--obsidian);border-radius:999px;overflow:hidden;">
-              <div style="width:${width}%;height:100%;background:var(--negative);border-radius:999px;"></div>
+            <div aria-hidden="true" style="position:relative;height:7px;background:var(--obsidian);border-radius:999px;overflow:hidden;">
+              <div style="position:absolute;${anchor}:50%;width:${width}%;height:100%;background:${color};border-radius:999px;"></div>
+              <div style="position:absolute;left:50%;width:1px;height:100%;background:var(--muted);"></div>
             </div>
           </div>
         `;
