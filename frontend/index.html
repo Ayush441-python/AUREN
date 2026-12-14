@@ -419,7 +419,8 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-width: 110px;
+      min-width: 0;
+      box-sizing: border-box;
       transition: transform 0.15s ease, border-color 0.15s ease;
     }
     .treemap-cell:hover {
@@ -1529,7 +1530,7 @@
         const pct = Math.round(w * 100);
         const b20 = B20_CONTRACTS.find(c => c.ticker === tk);
         return `
-          <div class="treemap-cell" style="flex: ${Math.max(1, pct)} 1 ${Math.max(130, pct * 3)}px;">
+          <div class="treemap-cell" style="flex: ${Math.max(1, pct)} 1 0%;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span class="mono" style="font-weight:700;font-size:0.95rem;color:var(--primary);">${tk}</span>
               <span class="mono" style="font-size:0.62rem;color:var(--gold);border:1px solid rgba(214,181,109,0.4);padding:1px 6px;border-radius:4px;">
@@ -2200,9 +2201,9 @@
       // 6. Stacked Allocation Bar & Legend
       let bx = 60;
       sorted.forEach(([, w], idx) => {
-        const sw = Math.max(10, w * 1080);
+        const sw = (typeof w === 'number' && isNaN(w)) ? 0 : Math.max(0, Math.min(w * 1080, 1140 - bx));
         ctx.fillStyle = ALLOC_PALETTE[idx % ALLOC_PALETTE.length];
-        ctx.fillRect(bx, 398, Math.min(sw, 1140 - bx), 15);
+        ctx.fillRect(bx, 398, sw, 15);
         bx += sw;
       });
       let lx = 60;
