@@ -16,6 +16,7 @@ import { Activity, TrendingDown } from "lucide-react";
 import { formatPercent, formatShortDate } from "@/lib/format";
 import { EmptyState } from "@/components/ui/States";
 import type { RiskAnalysis } from "@/lib/types";
+import { historyIndices } from "./historyIndices";
 
 interface HistoricalChartsProps {
   analysis: RiskAnalysis;
@@ -41,9 +42,8 @@ export function HistoricalCharts({ analysis }: HistoricalChartsProps) {
 
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!dates?.length || !price_series?.Portfolio?.length) return [];
-    const step = Math.max(1, Math.floor(dates.length / 100));
     const points: ChartPoint[] = [];
-    for (let index = 0; index < dates.length; index += step) {
+    for (const index of historyIndices(dates.length, drawdown_series)) {
       const point: ChartPoint = {
         date: dates[index],
         Portfolio: price_series.Portfolio[index] ?? null,
