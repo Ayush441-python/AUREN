@@ -1404,22 +1404,33 @@
     }
 
     async function analyzePortfolio(weights, name) {
-      state.weights = weights;
-      state.portfolioName = name;
-      document.getElementById("activePortfolioTitle").textContent = name;
-      document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
+      // Name, weights and risk data are committed together only after /risk
+      // succeeds: a rejected request must not overwrite the last good
+      // portfolio, and the server's error object must never become riskData.
+      const statusEl = document.getElementById("engineStatusText");
+      statusEl.textContent = "Computing Risk Matrix...";
       try {
         const res = await fetch("/risk", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ weights, period: "2y" })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || typeof data.score !== "number" || !data.concentration) {
+          const rawDetail = data && (data.detail ?? data.error ?? data.message);
+          const detail = typeof rawDetail === "string" ? rawDetail
+            : rawDetail ? JSON.stringify(rawDetail) : `HTTP ${res.status}`;
+          statusEl.textContent = `Engine Notice · ${detail}`;
+          return;
+        }
+        state.weights = weights;
+        state.portfolioName = name;
+        document.getElementById("activePortfolioTitle").textContent = name;
         state.riskData = data;
-        document.getElementById("engineStatusText").textContent = "Live Engine · Base Mainnet";
+        statusEl.textContent = "Live Engine · Base Mainnet";
         renderAllViews(data);
       } catch (e) {
-        document.getElementById("engineStatusText").textContent = "Engine Notice";
+        statusEl.textContent = "Engine Notice · request failed";
       }
     }
 
