@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import pandas as pd
 import requests
 
+from engine.data import get_latest_prices
+
 logger = logging.getLogger("auren-wallet")
 
 API_URL = "https://api.coinbase.com/v1/tokenized-stocks"
@@ -23,6 +25,7 @@ FALLBACK_BASE_RPCS = [
     "https://base.llamarpc.com",
     "https://base-rpc.publicnode.com",
     "https://1rpc.io/base",
+    "https://developer-access-mainnet.base.org",
     "https://mainnet.base.org",
 ]
 BASE_RPC = PRIMARY_BASE_RPC
@@ -30,14 +33,14 @@ BASE_RPC = PRIMARY_BASE_RPC
 BALANCE_OF = "0x70a08231"  # ERC-20 balanceOf(address)
 ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 
-# Notable native Base assets
+# Notable native Base ecosystem assets
 KNOWN_BASE_TOKENS = [
     {
         "symbol": "cbBTC",
         "ticker": "BTC-USD",
         "contract_address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
         "decimals": 8,
-        "nav_price": 95000.0,
+        "nav_price": 65000.0,
         "multiplier": 1.0,
     },
     {
@@ -46,6 +49,30 @@ KNOWN_BASE_TOKENS = [
         "contract_address": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
         "decimals": 6,
         "nav_price": 1.0,
+        "multiplier": 1.0,
+    },
+    {
+        "symbol": "WETH",
+        "ticker": "ETH-USD",
+        "contract_address": "0x4200000000000000000000000000000000000006",
+        "decimals": 18,
+        "nav_price": 1850.0,
+        "multiplier": 1.0,
+    },
+    {
+        "symbol": "AERO",
+        "ticker": "AERO-USD",
+        "contract_address": "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+        "decimals": 18,
+        "nav_price": 1.45,
+        "multiplier": 1.0,
+    },
+    {
+        "symbol": "VIRTUAL",
+        "ticker": "VIRTUAL-USD",
+        "contract_address": "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
+        "decimals": 18,
+        "nav_price": 2.85,
         "multiplier": 1.0,
     },
 ]
@@ -188,7 +215,10 @@ def token_balances(
                     raw = int(result, 16)
                     if raw > 0:
                         t = part[item["id"]]
-                        out[t["contract_address"].lower()] = raw / 10 ** int(t.get("decimals", 18))
+                        addr_lower = str(t["contract_address"]).lower()
+                        default_dec = 8 if addr_lower.startswith("0xb20") else 18
+                        decimals = int(t.get("decimals", default_dec))
+                        out[addr_lower] = raw / (10 ** decimals)
                 except Exception:
                     pass
     return out
@@ -197,7 +227,7 @@ def token_balances(
 def wallet_holdings(
     wallet: str, supported: Set[str], rpc_url: Optional[str] = None
 ) -> Dict[str, Any]:
-    """Inspect Base address for tokenized stocks, cbBTC, USDC, and native ETH."""
+    """Inspect Base address for B20 tokenized stocks, cbBTC, USDC, WETH, AERO, VIRTUAL, and native ETH."""
     rpc_pool = [rpc_url] + FALLBACK_BASE_RPCS if rpc_url else FALLBACK_BASE_RPCS
     tokens = list_tokenized_stocks()
 
@@ -206,6 +236,18 @@ def wallet_holdings(
     balances = token_balances(wallet, all_tokens_to_check, rpc_url=rpc_pool[0])
 
     by_addr = {t["contract_address"].lower(): t for t in all_tokens_to_check}
+
+    # Gather needed tickers to resolve dynamic prices from the pricing engine cache
+    needed_tickers = ["ETH-USD", "BTC-USD"]
+    for addr in balances:
+        t = by_addr.get(addr)
+        if t:
+            tk = t.get("ticker") or underlying_ticker(t.get("symbol", ""))
+            if tk:
+                needed_tickers.append(tk)
+
+    live_prices, price_ts = get_latest_prices(needed_tickers)
+
     rows: List[Dict[str, Any]] = []
 
     for addr, amount in balances.items():
@@ -214,26 +256,28 @@ def wallet_holdings(
             continue
         symbol = t.get("symbol", "?")
         ticker = t.get("ticker") or underlying_ticker(symbol)
-        price = float(t.get("nav_price") or 0.0)
+        # Prefer dynamic cached price from pricing engine, falling back to token nav_price
+        price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
         multiplier = float(t.get("multiplier") or 1.0)
+        shares = round(amount * multiplier, 6)
         rows.append(
             {
                 "token": symbol,
                 "ticker": ticker,
                 "address": addr,
                 "tokens": round(amount, 6),
-                "shares": round(amount * multiplier, 6),
+                "shares": shares,
                 "price": price,
-                "value": round(amount * price, 2),
+                "value": round(shares * price, 2),
                 "supported": ticker in supported,
-                "nav_updated": t.get("nav_price_updated_at"),
+                "nav_updated": price_ts or t.get("nav_price_updated_at"),
             }
         )
 
-    # Check native ETH balance
+    # Check native ETH balance with dynamic cached price from pricing engine
     eth_balance = get_native_eth_balance(wallet, rpc_pool)
-    if eth_balance >= 0.0005:  # meaningful dust threshold (~$1.50)
-        eth_price = 3300.0  # reference estimate
+    if eth_balance >= 0.0005:  # meaningful dust threshold
+        eth_price = float(live_prices.get("ETH-USD") or 1850.0)
         rows.append(
             {
                 "token": "ETH",
@@ -244,7 +288,7 @@ def wallet_holdings(
                 "price": eth_price,
                 "value": round(eth_balance * eth_price, 2),
                 "supported": "ETH-USD" in supported,
-                "nav_updated": None,
+                "nav_updated": price_ts,
             }
         )
 
@@ -278,3 +322,86 @@ def holdings_to_portfolio(
         }
     )
     return df, total, skipped
+
+
+ERC8021_MARKER = "80218021802180218021802180218021"
+
+
+def encode_erc8021_suffix(builder_code: str) -> str:
+    """Encode Base Builder Code(s) into standard ERC-8021 Schema 0 calldata suffix hex (without 0x)."""
+    clean_code = builder_code.strip()
+    if not clean_code:
+        return ""
+    code_bytes = clean_code.encode("ascii")
+    if len(code_bytes) > 255:
+        raise ValueError("Builder code exceeds 255 bytes")
+    return f"{code_bytes.hex()}{len(code_bytes):02x}00{ERC8021_MARKER}"
+
+
+def encode_risk_attestation_calldata(
+    score: int,
+    level: str,
+    top_asset: str,
+    portfolio_name: str = "Portfolio",
+    builder_code: str = "bc_auren",
+    timestamp: int | None = None,
+) -> Dict[str, Any]:
+    """Build deterministic Base Mainnet risk attestation calldata with ERC-8021 Builder Code suffix."""
+    import hashlib
+    import time
+
+    ts = timestamp if timestamp is not None else int(time.time())
+    p_hash = hashlib.sha256(f"{portfolio_name}:{score}:{level}:{top_asset}".encode("utf-8")).hexdigest()[:16]
+    payload_str = (
+        f"AUREN_AUDIT_V1|score={int(score)}|level={level}|top={top_asset}"
+        f"|hash={p_hash}|ts={ts}"
+    )
+    payload_hex = payload_str.encode("utf-8").hex()
+    suffix_hex = encode_erc8021_suffix(builder_code)
+    full_data = f"0x{payload_hex}{suffix_hex}"
+
+    return {
+        "chain_id": 8453,
+        "chain_id_hex": "0x2105",
+        "network": "Base Mainnet",
+        "payload_text": payload_str,
+        "payload_hex": f"0x{payload_hex}",
+        "builder_code": builder_code.strip(),
+        "erc8021_suffix": f"0x{suffix_hex}" if suffix_hex else None,
+        "calldata": full_data,
+        "estimated_gas": 24000,
+    }
+
+
+def decode_erc8021_calldata(calldata_hex: str) -> Dict[str, Any]:
+    """Decode an on-chain Base transaction input containing AUREN audit payload and ERC-8021 suffix."""
+    raw = calldata_hex.strip().lower().removeprefix("0x")
+    has_marker = raw.endswith(ERC8021_MARKER)
+    builder_code: Optional[str] = None
+    payload_hex = raw
+
+    if has_marker and len(raw) >= 36:
+        without_marker = raw[:-32]
+        schema_id = without_marker[-2:]
+        len_hex = without_marker[-4:-2]
+        if schema_id == "00":
+            code_len = int(len_hex, 16)
+            code_hex_chars = code_len * 2
+            body = without_marker[:-4]
+            if len(body) >= code_hex_chars:
+                code_hex = body[-code_hex_chars:] if code_hex_chars > 0 else ""
+                builder_code = bytes.fromhex(code_hex).decode("ascii", errors="replace")
+                payload_hex = body[:-code_hex_chars] if code_hex_chars > 0 else body
+
+    try:
+        payload_text = bytes.fromhex(payload_hex).decode("utf-8", errors="replace")
+    except Exception:
+        payload_text = ""
+
+    return {
+        "erc8021_verified": bool(builder_code),
+        "builder_code": builder_code,
+        "payload_text": payload_text,
+        "is_auren_audit": payload_text.startswith("AUREN_AUDIT_V1|"),
+    }
+

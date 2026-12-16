@@ -115,6 +115,8 @@ SECTORS: Dict[str, str] = {
     "DOGE-USD": "Crypto",
     "LINK-USD": "Crypto",
     "SUI-USD": "Crypto",
+    "AERO-USD": "Base DeFi",
+    "VIRTUAL-USD": "Base AI & Agents",
     "COIN": "Crypto Exchange",
     "MSTR": "Bitcoin Treasury",
     "USDC": "Stablecoin",
@@ -160,7 +162,7 @@ _GROUP_MEMBERS: Dict[str, List[str]] = {
     ],
     "Crypto": [
         "ETH-USD", "BTC-USD", "SOL-USD", "AVAX-USD", "DOGE-USD",
-        "LINK-USD", "SUI-USD", "COIN", "MSTR"
+        "LINK-USD", "SUI-USD", "AERO-USD", "VIRTUAL-USD", "COIN", "MSTR"
     ],
     "Cash & Stablecoins": [
         "USDC"
@@ -196,7 +198,7 @@ def classify_and_register_ticker(ticker: str) -> Tuple[str, str]:
     if t in STABLECOIN_SYMBOLS or base in STABLECOIN_SYMBOLS:
         sector = "Stablecoin"
         group = "Cash & Stablecoins"
-    elif t.endswith("-USD") or t in {"BTC", "ETH", "SOL", "DOGE", "AVAX", "CBBTC"}:
+    elif t.endswith("-USD") or t in {"BTC", "ETH", "WETH", "SOL", "DOGE", "AVAX", "CBBTC", "AERO", "VIRTUAL"}:
         sector = "Crypto"
         group = "Crypto"
     elif t in {"SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "IVV"}:

@@ -5,35 +5,30 @@ export function FinalCta() {
   return (
     <section
       aria-labelledby="final-cta-heading"
-      className="relative overflow-hidden border-b border-line/40 bg-obsidian py-28 sm:py-40"
+      className="border-b border-line bg-secondary py-20 lg:py-28"
     >
-      <div
-        aria-hidden="true"
-        className="auren-grid auren-grid-fade pointer-events-none absolute inset-0 opacity-50"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold/[0.06] blur-[130px]"
-      />
-      <div className="relative mx-auto max-w-3xl px-5 text-center sm:px-8">
-        <p className="auren-eyebrow">Begin</p>
-        <div aria-hidden="true" className="auren-hairline mx-auto mt-7 w-16" />
+      <div className="mx-auto max-w-3xl px-5 text-center sm:px-8">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-elevated px-3 py-1 font-mono text-[0.65rem] font-medium tracking-wider text-gold">
+          GET STARTED
+        </span>
         <h2
           id="final-cta-heading"
-          className="auren-display mt-8 text-[clamp(3rem,6vw,5.5rem)] text-primary"
+          className="mt-6 font-sans text-3xl font-bold tracking-tight text-primary sm:text-4xl lg:text-5xl"
         >
-          Clarity in complexity.
+          Institutional risk intelligence. Zero guesswork.
         </h2>
-        <p className="mx-auto mt-7 max-w-xl text-base leading-[1.8] text-muted sm:text-lg">
-          A deeper understanding of portfolio risk begins with AUREN.
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
+          Analyze single portfolios, run stress tests against macro shocks, and access transparent calculations via the AUREN API.
         </p>
-        <ButtonLink href="/dashboard" className="group mt-10">
-          Launch AUREN
-          <ArrowUpRight
-            aria-hidden="true"
-            className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-          />
-        </ButtonLink>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <ButtonLink href="/dashboard" className="px-5 py-2.5 text-xs font-semibold">
+            Open Workstation
+            <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+          </ButtonLink>
+          <ButtonLink href="/dashboard?tab=docs" variant="secondary" className="px-5 py-2.5 text-xs">
+            Explore Documentation
+          </ButtonLink>
+        </div>
       </div>
     </section>
   );

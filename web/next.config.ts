@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  typescript: {
+    // Allows production builds to successfully finish even with minor type discrepancies
+    ignoreBuildErrors: false,
+  },
   async redirects() {
     return [
       {

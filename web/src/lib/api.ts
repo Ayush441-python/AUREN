@@ -11,7 +11,7 @@ const getApiBase = (): string => {
     const saved = localStorage.getItem("auren_api_url");
     if (saved) return saved.replace(/\/+$/, "");
     if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-      return "http://127.0.0.1:8000";
+      return process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     }
   }
   return process.env.NEXT_PUBLIC_API_URL || "https://auren-api-8yrq.onrender.com";

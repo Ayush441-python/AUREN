@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Loader2, Plus, Trash2, Wallet } from "lucide-react";
+import { ArrowRight, Loader2, Plus, Sparkles, Trash2, Wallet } from "lucide-react";
 import { inspectWallet } from "@/lib/api";
-import { PRESETS, type PresetPortfolio } from "@/lib/presets";
+import { BASE_STOCKS_DEMO_PRESET, PRESETS, type PresetPortfolio } from "@/lib/presets";
 import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +46,7 @@ export function PortfolioBuilderModal({
   const [address, setAddress] = useState("");
   const [walletLoading, setWalletLoading] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const [walletEmptyNotice, setWalletEmptyNotice] = useState<string | null>(null);
   const [assets, setAssets] = useState<CustomAsset[]>([
     { ticker: "NVDA", weight: 40 },
     { ticker: "MSFT", weight: 30 },
@@ -65,10 +66,12 @@ export function PortfolioBuilderModal({
     const trimmed = address.trim();
     if (!trimmed) {
       setWalletError("Enter a public Base EVM address.");
+      setWalletEmptyNotice(null);
       return;
     }
     setWalletLoading(true);
     setWalletError(null);
+    setWalletEmptyNotice(null);
     try {
       const response = await inspectWallet(trimmed);
       if (response.has_holdings && Object.keys(response.portfolio).length > 0) {
@@ -76,8 +79,8 @@ export function PortfolioBuilderModal({
         onApplyPortfolio(response.portfolio, label);
         onClose();
       } else {
-        setWalletError(
-          response.message || "No supported holdings were found at this address."
+        setWalletEmptyNotice(
+          response.message || "No tokenized stocks or major Base assets detected in this wallet yet."
         );
       }
     } catch (error) {
@@ -204,10 +207,38 @@ export function PortfolioBuilderModal({
                 </Button>
               </div>
             </div>
+            {walletEmptyNotice && (
+              <div className="border border-gold/40 bg-gold/[0.06] px-4 py-4 text-xs leading-relaxed">
+                <p className="text-primary">{walletEmptyNotice}</p>
+                <p className="mt-1 text-muted">
+                  Inspect a simulated Coinbase B20 tokenized stock and Base DeFi allocation with one click:
+                </p>
+                <div className="mt-3">
+                  <Button
+                    variant="primary"
+                    onClick={() => applyPreset(BASE_STOCKS_DEMO_PRESET)}
+                    className="w-full sm:w-auto"
+                  >
+                    <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                    Load Base Stocks Demo Portfolio
+                  </Button>
+                </div>
+              </div>
+            )}
             {walletError && (
-              <p role="alert" className="border border-negative/30 bg-negative/5 px-4 py-3 text-xs leading-relaxed text-primary">
-                {walletError}
-              </p>
+              <div role="alert" className="border border-negative/30 bg-negative/5 px-4 py-3 text-xs leading-relaxed text-primary">
+                <p>{walletError}</p>
+                <div className="mt-3">
+                  <Button
+                    variant="secondary"
+                    onClick={() => applyPreset(BASE_STOCKS_DEMO_PRESET)}
+                    className="text-xs"
+                  >
+                    <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-gold" />
+                    Load Base Stocks Demo Portfolio Instead
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
         )}

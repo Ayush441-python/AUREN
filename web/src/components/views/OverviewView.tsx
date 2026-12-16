@@ -4,8 +4,14 @@ import { useState } from "react";
 import {
   ArrowUpRight,
   Calculator,
+  RefreshCw,
+  Share2,
   ShieldAlert,
   TrendingDown,
+  BarChart3,
+  Layers,
+  Activity,
+  Zap,
 } from "lucide-react";
 import { formatNumber, formatPercent, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -15,6 +21,9 @@ import { Button } from "@/components/ui/Button";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
 import { NumbersUsedDrawer } from "@/components/drawer/NumbersUsedDrawer";
+import { O1RebalanceModal } from "@/components/modals/O1RebalanceModal";
+import { OnchainAttestModal } from "@/components/modals/OnchainAttestModal";
+import { ShareScorecardModal } from "@/components/modals/ShareScorecardModal";
 import { HistoricalCharts } from "@/components/dashboard/charts/HistoricalCharts";
 import { RiskGauge } from "@/components/dashboard/charts/RiskGauge";
 import { Treemap } from "@/components/dashboard/charts/Treemap";
@@ -35,130 +44,203 @@ export function OverviewView({
   onNavigateTab,
 }: OverviewViewProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [attestOpen, setAttestOpen] = useState(false);
+  const [o1Open, setO1Open] = useState(false);
   const rankedHits = [...data.hits].sort((a, b) => b[0] - a[0]);
   const worstStress = Object.entries(data.stress).sort((a, b) => a[1] - b[1])[0];
   const worstDrawdown = Math.min(...(data.drawdown_series.length ? data.drawdown_series : [0]));
 
   return (
-    <div className="space-y-7">
-      <header className="flex flex-col gap-5 border-b border-line pb-6 xl:flex-row xl:items-end xl:justify-between">
+    <div className="space-y-6">
+      {/* Header bar */}
+      <div className="flex flex-col gap-4 rounded-xl border border-line bg-secondary p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <p className="auren-eyebrow">Portfolio intelligence / Overview</p>
-          <h1 className="mt-3 font-display text-4xl leading-none text-primary sm:text-5xl">
-            Risk overview
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
-            Deterministic analysis of <span className="text-primary">{portfolioName}</span> across
-            concentration, volatility, co-movement, drawdown, and hypothetical shock responses.
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <h1 className="font-sans text-xl font-bold tracking-tight text-primary sm:text-2xl">
+              {portfolioName}
+            </h1>
             <RiskBadge level={data.level} score={data.score} />
-            <span className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-faint">
-              {status === "live"
-                ? "Live engine result"
-                : status === "stale"
-                  ? "Previous analysis retained"
-                  : "Bundled reference analysis"}
-            </span>
           </div>
+          <p className="mt-1 text-xs text-muted">
+            Institutional portfolio risk decomposition · {data.dates.length} sessions analyzed
+          </p>
         </div>
-        <Button variant="secondary" onClick={() => setDrawerOpen(true)} className="shrink-0">
-          <Calculator aria-hidden="true" className="h-3.5 w-3.5 text-gold" />
-          Audit numbers & formulas
-        </Button>
-      </header>
 
-      {status === "stale" && error && (
-        <div className="border border-negative/30 bg-negative/5 px-4 py-3 text-xs leading-relaxed text-primary">
-          <span className="font-mono uppercase tracking-[0.16em] text-negative">Data notice: </span>
-          {error}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button variant="primary" size="sm" onClick={() => setAttestOpen(true)}>
+            <Zap aria-hidden="true" className="h-3.5 w-3.5 mr-1 shrink-0" />
+            <span>Attest On-Chain (Base)</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setO1Open(true)}>
+            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 text-gold mr-1 shrink-0" />
+            <span>o1 Rebalance</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setShareOpen(true)}>
+            <Share2 aria-hidden="true" className="h-3.5 w-3.5 text-gold mr-1 shrink-0" />
+            <span>Share to X</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setDrawerOpen(true)}>
+            <Calculator aria-hidden="true" className="h-3.5 w-3.5 text-gold mr-1 shrink-0" />
+            <span>Formula &amp; Audit Trail</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Engine or Empty Wallet Notice */}
+      {error && (
+        <div className={cn(
+          "rounded-lg border px-4 py-3 text-xs leading-relaxed flex items-center justify-between gap-3",
+          error.includes("add stocks")
+            ? "border-gold/40 bg-gold/10 text-highlight"
+            : "border-negative/40 bg-negative/10 text-negative"
+        )}>
+          <div>
+            <span className="font-semibold uppercase tracking-wider font-mono">
+              {error.includes("add stocks") ? "Notice: " : "Engine Notice: "}
+            </span>
+            <span>{error}</span>
+          </div>
+          {error.includes("add stocks") && onNavigateTab && (
+            <button
+              onClick={() => onNavigateTab("portfolio" as any)}
+              className="shrink-0 text-xs font-semibold text-gold underline underline-offset-2 hover:text-white"
+            >
+              Custom Portfolio
+            </button>
+          )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Panel className="xl:col-span-5">
+      {/* KPI Stats Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-line bg-secondary p-4">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[0.68rem] uppercase tracking-wider">Ann. Volatility</span>
+            <Activity className="h-3.5 w-3.5 text-gold" />
+          </div>
+          <p className={cn(
+            "mt-2 font-mono text-2xl font-bold tabular-nums",
+            data.volatility > 0.3 ? "text-negative" : "text-primary"
+          )}>
+            {formatPercent(data.volatility)}
+          </p>
+          <span className="mt-1 block text-[0.68rem] text-muted">σdaily × √252</span>
+        </div>
+
+        <div className="rounded-xl border border-line bg-secondary p-4">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[0.68rem] uppercase tracking-wider">Max Drawdown</span>
+            <TrendingDown className="h-3.5 w-3.5 text-negative" />
+          </div>
+          <p className={cn(
+            "mt-2 font-mono text-2xl font-bold tabular-nums",
+            data.max_drawdown < -0.3 ? "text-negative" : "text-primary"
+          )}>
+            {formatSignedPercent(data.max_drawdown)}
+          </p>
+          <span className="mt-1 block text-[0.68rem] text-muted">Peak-to-trough decline</span>
+        </div>
+
+        <div className="rounded-xl border border-line bg-secondary p-4">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[0.68rem] uppercase tracking-wider">Top Asset Exposure</span>
+            <BarChart3 className="h-3.5 w-3.5 text-gold" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-mono text-2xl font-bold tabular-nums text-primary">
+              {formatPercent(data.concentration.top_weight)}
+            </span>
+            <span className="font-mono text-xs font-semibold text-gold">
+              {data.concentration.top_asset}
+            </span>
+          </div>
+          <span className="mt-1 block text-[0.68rem] text-muted">Single-issuer weight</span>
+        </div>
+
+        <div className="rounded-xl border border-line bg-secondary p-4">
+          <div className="flex items-center justify-between text-muted">
+            <span className="font-mono text-[0.68rem] uppercase tracking-wider">Effective Assets (Neff)</span>
+            <Layers className="h-3.5 w-3.5 text-positive" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-mono text-2xl font-bold tabular-nums text-primary">
+              {formatNumber(data.concentration.effective_assets, 1)}
+            </span>
+            <span className="font-mono text-xs text-muted">bets</span>
+          </div>
+          <span className="mt-1 block text-[0.68rem] text-muted">
+            HHI: {formatNumber(data.concentration.hhi, 3)}
+          </span>
+        </div>
+      </div>
+
+      {/* Main Analysis Split: Risk Gauge & Primary Drivers */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Panel className="lg:col-span-5">
           <PanelHeader
-            eyebrow="Composite measure"
-            title="Risk score"
+            eyebrow="RISK SCORE METER"
+            title="Composite Vulnerability"
             action={
-              <span className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-faint">
-                0 – 100
+              <span className="font-mono text-xs font-semibold text-gold">
+                {Math.round(data.score)} / 100
               </span>
             }
           />
-          <div className="p-5 sm:p-6">
+          <div className="p-5">
             <RiskGauge score={data.score} level={data.level} />
-            <p className="mt-4 text-xs leading-relaxed text-muted">
-              Six deterministic penalty rules are applied to measured portfolio inputs. The tier
-              boundaries are fixed: 0–34 Low, 35–64 Medium, and 65–100 High.
-            </p>
-            <div className="mt-5 grid grid-cols-2 gap-px border border-line bg-line">
-              <div className="bg-secondary px-4 py-4">
-                <p className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-faint">
-                  Effective assets
-                </p>
-                <p className="mt-2 font-mono text-xl text-primary tabular">
-                  {formatNumber(data.concentration.effective_assets, 2)}
-                </p>
-                <p className="mt-1 font-mono text-[0.58rem] text-muted">1 / HHI</p>
-              </div>
-              <div className="bg-secondary px-4 py-4">
-                <p className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-faint">
-                  HHI concentration
-                </p>
-                <p className="mt-2 font-mono text-xl text-primary tabular">
-                  {formatNumber(data.concentration.hhi, 4)}
-                </p>
-                <p className="mt-1 font-mono text-[0.58rem] text-muted">Σ (wᵢ)²</p>
-              </div>
+            <div className="mt-4 rounded-lg border border-line bg-elevated p-3 text-xs text-muted">
+              <span className="font-semibold text-primary">Fixed Methodology Tiers:</span> 0–34 Low Risk, 35–64 Medium Risk, and 65–100 High Risk. Derived from concentration, correlation, volatility, and stress test impacts.
             </div>
           </div>
         </Panel>
 
-        <Panel className="xl:col-span-7">
+        <Panel className="lg:col-span-7">
           <PanelHeader
-            eyebrow="Scored penalties"
-            title="Primary risk drivers"
+            eyebrow="AUDITED PENALTY TRIGGERS"
+            title="Primary Risk Drivers"
             action={
-              <span className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-faint">
-                {rankedHits.length} hits
+              <span className="font-mono text-xs text-muted">
+                {rankedHits.length} rules active
               </span>
             }
           />
-          <div className="p-5 sm:p-6">
+          <div className="p-5">
             {rankedHits.length ? (
-              <ol className="space-y-3">
+              <div className="space-y-2">
                 {rankedHits.map(([points, label], index) => (
-                  <li
+                  <div
                     key={`${label}-${index}`}
-                    className="flex items-start gap-3 border border-line/70 bg-obsidian/40 px-3 py-3"
+                    className="flex items-center justify-between rounded-lg border border-line bg-elevated px-3 py-2.5 text-xs"
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-gold/30 bg-gold/10 font-mono text-[0.62rem] text-gold">
-                      {index + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-xs leading-relaxed text-primary">{label}</span>
-                    </span>
-                    <span className="shrink-0 font-mono text-xs text-champagne tabular">
+                    <div className="flex items-center gap-2.5 min-w-0 pr-3">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line bg-secondary font-mono text-[0.65rem] font-bold text-gold">
+                        {index + 1}
+                      </span>
+                      <span className="truncate text-primary">{label}</span>
+                    </div>
+                    <span className="shrink-0 font-mono font-semibold text-gold tabular-nums">
                       +{points} pts
                     </span>
-                  </li>
+                  </div>
                 ))}
-              </ol>
+              </div>
             ) : (
-              <p className="border border-line bg-obsidian/40 px-4 py-3 text-xs text-muted">
-                No scored penalties were returned in this analysis.
-              </p>
+              <div className="rounded-lg border border-positive/30 bg-positive/10 p-4 text-xs text-positive">
+                Optimal diversification achieved. No risk penalty thresholds triggered.
+              </div>
             )}
 
             {data.reasons.length > 0 && (
-              <div className="mt-5 border-t border-line pt-4">
-                <p className="auren-eyebrow">Model notes</p>
-                <ul className="mt-3 space-y-2">
+              <div className="mt-4 border-t border-line pt-3">
+                <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider text-muted">
+                  Engine Observations
+                </span>
+                <ul className="mt-2 space-y-1.5 text-xs text-muted">
                   {data.reasons.map((reason, index) => (
-                    <li key={index} className="flex gap-2 text-xs leading-relaxed text-muted">
-                      <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 bg-gold" />
-                      {reason}
+                    <li key={index} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gold" />
+                      <span>{reason}</span>
                     </li>
                   ))}
                 </ul>
@@ -168,169 +250,130 @@ export function OverviewView({
         </Panel>
       </div>
 
-      <section aria-labelledby="overview-kpis">
-        <h2 id="overview-kpis" className="auren-eyebrow mb-3">
-          Measured inputs
-        </h2>
-        <div className="grid grid-cols-1 gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard
-            label="Annualized volatility"
-            value={formatPercent(data.volatility)}
-            detail="σdaily × √252 · above 30% adds +20 pts"
-            tone={data.volatility > 0.3 ? "negative" : "default"}
-          />
-          <KpiCard
-            label="Max drawdown"
-            value={formatSignedPercent(data.max_drawdown)}
-            detail="Peak-to-trough · below −30% adds +15 pts"
-            tone={data.max_drawdown < -0.3 ? "negative" : "default"}
-          />
-          <KpiCard
-            label="Top asset"
-            value={formatPercent(data.concentration.top_weight)}
-            detail={`${data.concentration.top_asset} · above 30% adds +20 pts`}
-            tone={data.concentration.top_weight > 0.3 ? "negative" : "default"}
-          />
-          <KpiCard
-            label="Worst 21-session return"
-            value={formatSignedPercent(data.worst_historical_periods.worst_month)}
-            detail={`Worst day ${formatSignedPercent(data.worst_historical_periods.worst_day)}`}
-          />
-        </div>
-      </section>
-
+      {/* Historical Performance & Drawdown Charts */}
       <Panel>
         <PanelHeader
-          eyebrow="Return history"
-          title="Historical performance & drawdown"
+          eyebrow="TIMESERIES ANALYSIS"
+          title="Portfolio Performance & Cumulative Drawdown"
           action={
-            <span className="font-mono text-[0.6rem] uppercase tracking-[0.16em] text-faint">
-              {data.dates.length} dates supplied
+            <span className="font-mono text-xs text-muted">
+              {data.dates.length} trading days
             </span>
           }
         />
-        <div className="p-5 sm:p-6">
+        <div className="p-5">
           <HistoricalCharts analysis={data} />
         </div>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Panel className="xl:col-span-7">
+      {/* Allocation Treemap & Stress Insight */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Panel className="lg:col-span-7">
           <PanelHeader
-            eyebrow="Capital map"
-            title="Asset allocation"
+            eyebrow="CAPITAL WEIGHTS"
+            title="Normalized Asset Allocation"
             action={
               <button
                 type="button"
-                onClick={() => onNavigateTab?.("exposure")}
-                className="inline-flex items-center gap-1.5 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-champagne hover:text-highlight"
+                onClick={() => onNavigateTab?.("asset-allocation")}
+                className="flex items-center gap-1 font-mono text-xs font-semibold text-gold transition-colors hover:text-highlight"
               >
-                Full exposure
-                <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
+                <span>Exposure View</span>
+                <ArrowUpRight className="h-3 w-3" />
               </button>
             }
           />
-          <div className="p-5 sm:p-6">
+          <div className="p-5">
             <Treemap weights={data.normalized_weights} />
           </div>
         </Panel>
 
-        <div className="space-y-5 xl:col-span-5">
+        <div className="space-y-6 lg:col-span-5">
           <Panel>
-            <PanelHeader eyebrow="Underwater detail" title="Drawdown insight" />
-            <div className="grid grid-cols-2 gap-px bg-line">
-              <div className="bg-secondary px-4 py-4">
-                <p className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-faint">
-                  Deepest trough in series
-                </p>
-                <p className="mt-2 font-mono text-lg text-negative tabular">
-                  {formatPercent(worstDrawdown)}
+            <PanelHeader eyebrow="DRAWDOWN PROFILE" title="Tail Risk Metrics" />
+            <div className="grid grid-cols-2 divide-x divide-line border-b border-line">
+              <div className="p-4">
+                <span className="font-mono text-[0.65rem] uppercase tracking-wider text-muted">
+                  Worst 21-Day Period
+                </span>
+                <p className="mt-1.5 font-mono text-lg font-bold text-negative tabular-nums">
+                  {formatSignedPercent(data.worst_historical_periods.worst_month)}
                 </p>
               </div>
-              <div className="bg-secondary px-4 py-4">
-                <p className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-faint">
-                  Historic maximum
-                </p>
-                <p className="mt-2 font-mono text-lg text-primary tabular">
-                  {formatPercent(data.max_drawdown)}
+              <div className="p-4">
+                <span className="font-mono text-[0.65rem] uppercase tracking-wider text-muted">
+                  Worst Single Session
+                </span>
+                <p className="mt-1.5 font-mono text-lg font-bold text-negative tabular-nums">
+                  {formatSignedPercent(data.worst_historical_periods.worst_day)}
                 </p>
               </div>
             </div>
-            <p className="px-4 py-3 text-xs leading-relaxed text-muted">
-              Worst month is the lowest rolling 21 trading-session return, not a 30-calendar-day
-              figure.
-            </p>
+            <div className="p-4 text-xs text-muted">
+              Trough: <span className="font-mono text-negative">{formatPercent(worstDrawdown)}</span> below running peak.
+            </div>
           </Panel>
 
           {worstStress && (
             <Panel>
               <div className="p-5">
-                <div className="flex items-start gap-3">
-                  <span className="border border-negative/30 bg-negative/10 p-2 text-negative">
-                    <TrendingDown aria-hidden="true" className="h-4 w-4" />
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider text-gold">
+                    Macro Shock Sensitivity
                   </span>
-                  <div className="min-w-0">
-                    <p className="auren-eyebrow">Most severe modeled shock</p>
-                    <p className="mt-2 text-sm text-primary">{worstStress[0]}</p>
-                    <p className="mt-1 font-mono text-xl text-negative tabular">
-                      {formatPercent(worstStress[1])}
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed text-muted">
-                      Hypothetical response under current weights, not an actual historical replay.
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab?.("stress-testing")}
+                    className="flex items-center gap-1 font-mono text-xs text-gold hover:text-highlight"
+                  >
+                    <span>Run Shocks</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab?.("stress")}
-                  className="mt-4 inline-flex items-center gap-2 border border-line px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-champagne transition-colors hover:border-gold/50 hover:text-highlight"
-                >
-                  Open stress sandbox
-                  <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
-                </button>
+                <div className="mt-3 flex items-center justify-between rounded-lg border border-line bg-elevated p-3">
+                  <div>
+                    <p className="text-xs font-semibold text-primary">{worstStress[0]}</p>
+                    <p className="text-[0.68rem] text-muted">Estimated scenario portfolio decline</p>
+                  </div>
+                  <span className="font-mono text-lg font-bold text-negative tabular-nums">
+                    {formatPercent(worstStress[1])}
+                  </span>
+                </div>
               </div>
             </Panel>
           )}
         </div>
       </div>
 
-      <p className="flex items-start gap-2 border-l-2 border-gold/50 pl-3 text-xs leading-relaxed text-faint">
-        <ShieldAlert aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
-        {data.disclaimer}
-      </p>
+      {/* Institutional Disclaimer */}
+      <div className="flex items-start gap-2.5 rounded-lg border border-line bg-secondary px-4 py-3 text-xs text-muted">
+        <ShieldAlert className="h-4 w-4 shrink-0 text-gold mt-0.5" />
+        <p className="leading-relaxed">{data.disclaimer}</p>
+      </div>
 
       <NumbersUsedDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         data={data}
       />
-    </div>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  detail,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  tone?: "default" | "negative";
-}) {
-  return (
-    <div className="bg-secondary px-4 py-4">
-      <p className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-faint">{label}</p>
-      <p
-        className={cn(
-          "mt-2 font-mono text-2xl tabular",
-          tone === "negative" ? "text-negative" : "text-primary"
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">{detail}</p>
+      <ShareScorecardModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        data={data}
+        portfolioName={portfolioName}
+      />
+      <OnchainAttestModal
+        isOpen={attestOpen}
+        onClose={() => setAttestOpen(false)}
+        data={data}
+        portfolioName={portfolioName}
+      />
+      <O1RebalanceModal
+        isOpen={o1Open}
+        onClose={() => setO1Open(false)}
+        data={data}
+        portfolioName={portfolioName}
+      />
     </div>
   );
 }
