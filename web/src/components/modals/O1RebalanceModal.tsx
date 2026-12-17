@@ -93,7 +93,7 @@ export function O1RebalanceModal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         weights: data.normalized_weights,
-        portfolio_value: portfolioValue,
+        portfolio_value: Math.max(100, portfolioValue || 100000),
         period: "2y",
         builder_code:
           (typeof window !== "undefined" && localStorage.getItem("auren_builder_code")) ||
@@ -191,7 +191,7 @@ export function O1RebalanceModal({
               <input
                 type="number"
                 value={portfolioValue}
-                onChange={(e) => setPortfolioValue(Math.max(100, Number(e.target.value) || 100000))}
+                onChange={(e) => setPortfolioValue(Number(e.target.value) || 0)}
                 className="w-40 rounded border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-primary focus:border-gold focus:outline-none"
               />
             </div>

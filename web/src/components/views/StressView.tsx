@@ -149,7 +149,7 @@ export function StressView({
         <div className="p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(weights).map(([ticker, weight]) => {
-              const percent = Math.round(weight * 100);
+              const percent = weight * 100;
               return (
                 <div key={ticker} className="rounded-lg border border-line bg-elevated p-3.5">
                   <div className="flex items-center justify-between mb-2">
@@ -157,13 +157,15 @@ export function StressView({
                       {ticker}
                     </span>
                     <span className="font-mono text-xs font-semibold text-gold">
-                      {percent}%
+                      {percent.toFixed(2)}%
                     </span>
                   </div>
                   <input
+                    id={`stress-${ticker}`}
                     type="range"
                     min="0"
                     max="100"
+                    step="0.01"
                     value={percent}
                     onChange={(e) => updateWeight(ticker, Number(e.target.value))}
                     disabled={isSimulating}
