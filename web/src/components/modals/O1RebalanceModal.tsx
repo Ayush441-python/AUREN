@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -74,6 +74,7 @@ export function O1RebalanceModal({
   onApplyPortfolio,
 }: O1RebalanceModalProps) {
   const [portfolioValue, setPortfolioValue] = useState(100000);
+  const [inputValue, setInputValue] = useState("100000");
   const [plan, setPlan] = useState<O1RebalanceResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -93,7 +94,7 @@ export function O1RebalanceModal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         weights: data.normalized_weights,
-        portfolio_value: portfolioValue,
+        portfolio_value: Math.max(100, portfolioValue),
         period: "2y",
         builder_code:
           (typeof window !== "undefined" && localStorage.getItem("auren_builder_code")) ||
@@ -190,8 +191,17 @@ export function O1RebalanceModal({
               </div>
               <input
                 type="number"
-                value={portfolioValue}
-                onChange={(e) => setPortfolioValue(Math.max(100, Number(e.target.value) || 100000))}
+                value={inputValue}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  setInputValue(e.target.value);
+                  const val = Number(e.target.value);
+                  if (!isNaN(val)) setPortfolioValue(val);
+                }}
+                onBlur={() => {
+                  const finalVal = Math.max(100, portfolioValue);
+                  setPortfolioValue(finalVal);
+                  setInputValue(String(finalVal));
+                }}
                 className="w-40 rounded border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-primary focus:border-gold focus:outline-none"
               />
             </div>
