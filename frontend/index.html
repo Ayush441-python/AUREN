@@ -1692,7 +1692,10 @@
           return;
         }
         const data = await res.json();
-        box.innerHTML = `<div style="white-space:pre-wrap;padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--elevated);">${data.report}</div>`;
+        const reportBlock = document.createElement("div");
+        reportBlock.style.cssText = "white-space:pre-wrap;padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--elevated);";
+        reportBlock.textContent = data.report;
+        box.replaceChildren(reportBlock);
       } catch {
         renderDeterministicBrief();
       }
