@@ -1718,10 +1718,16 @@
     // o1 EXCHANGE REBALANCE & ALPHA TOKEN SCANNER (networkId=8453)
     // =====================================================================
     let currentRebalancePlan = null;
+    let rebalanceRequestId = 0;
 
     async function runO1Rebalance() {
+      const requestId = ++rebalanceRequestId;
       const portVal = Number(document.getElementById("o1PortfolioVal")?.value) || 100000;
       const bc = document.getElementById("bcModalInput")?.value.trim() || "bc_auren";
+      currentRebalancePlan = null;
+      document.getElementById("o1CompareCards").textContent = "Computing deterministic rebalance vector...";
+      document.getElementById("o1TradesTableBox").innerHTML = "";
+      document.getElementById("o1OrderJsonPre").textContent = "";
       try {
         const res = await fetch("/rebalance", {
           method: "POST",
@@ -1734,6 +1740,7 @@
           })
         });
         const plan = await res.json();
+        if (requestId !== rebalanceRequestId) return;
         currentRebalancePlan = plan;
 
         document.getElementById("o1CompareCards").innerHTML = `
@@ -1784,6 +1791,10 @@
         document.getElementById("o1TradesTableBox").innerHTML = tHtml;
         document.getElementById("o1OrderJsonPre").textContent = JSON.stringify(plan.o1_order_bundle, null, 2);
       } catch (e) {
+        if (requestId !== rebalanceRequestId) return;
+        currentRebalancePlan = null;
+        document.getElementById("o1TradesTableBox").innerHTML = "";
+        document.getElementById("o1OrderJsonPre").textContent = "";
         document.getElementById("o1CompareCards").textContent = "Failed to compute rebalance plan.";
       }
     }
