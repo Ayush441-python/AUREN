@@ -1,5 +1,8 @@
+import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
+from engine import data as market_data
 
 client = TestClient(app)
 
@@ -47,6 +50,27 @@ def test_risk_invalid_ticker():
 def test_risk_empty():
     response = client.post("/risk", json={"weights": {}})
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("partial_download", [False, True])
+def test_risk_does_not_treat_eth_proxies_as_observed_prices(monkeypatch, partial_download):
+    observed = pd.DataFrame(
+        {"ETH-USD": [100, 102, 99, 101] * 8},
+        index=pd.date_range("2026-01-01", periods=32),
+    )
+    monkeypatch.setattr(market_data, "_memo", {})
+    monkeypatch.setattr(market_data.pd, "read_csv", lambda *args, **kwargs: observed.copy())
+    monkeypatch.setattr(
+        market_data, "_download", lambda *args: observed.copy() if partial_download else None
+    )
+
+    response = client.post(
+        "/risk", json={"weights": {"ETH": 25, "AERO": 25, "VIRTUAL": 25, "USDC": 25}}
+    )
+    assert response.status_code == 502, response.json().get("correlated_pairs")
+    assert "AERO-USD" in response.json()["detail"]
+    assert "VIRTUAL-USD" in response.json()["detail"]
+
 
 def test_liquidity_valid():
     response = client.post("/liquidity", json={

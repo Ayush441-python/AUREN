@@ -101,6 +101,9 @@ pytest
 
 ### `POST /risk`
 
+When a ticker's historical closes are unavailable, the API reports missing data
+instead of substituting returns modeled from a different ticker.
+
 **Request:**
 ```json
 {
