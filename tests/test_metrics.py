@@ -73,3 +73,40 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_rebalance_enforces_sector_concentration_cap_on_five_semis():
+    from engine.o1_exchange import compute_optimal_rebalance_weights
+
+    target = compute_optimal_rebalance_weights(
+        {"AMD": 0.20, "INTC": 0.20, "QCOM": 0.20, "MU": 0.20, "ARM": 0.20}
+    )
+    w = pd.Series(target, dtype=float)
+    assert w.sum() == pytest.approx(1.0, abs=1e-3)
+    assert w.max() <= 0.25
+    assert concentration(w)["effective_assets"] >= 4.0
+    exp = sector_exposure(w)
+    assert exp.max() <= 0.50
+    assert exp.get("AI & Semiconductors", 0.0) == pytest.approx(0.48, abs=1e-3)
+
+
+def test_rebalance_caps_three_big_tech_sector_exposure_below_50pct():
+    from engine.o1_exchange import compute_optimal_rebalance_weights
+
+    target = compute_optimal_rebalance_weights({"NVDA": 0.40, "MSFT": 0.35, "AAPL": 0.25})
+    w = pd.Series(target, dtype=float)
+    assert w.sum() == pytest.approx(1.0, abs=1e-3)
+    assert w.max() <= 0.25
+    assert concentration(w)["effective_assets"] >= 4.0
+    exp = sector_exposure(w)
+    assert exp.max() <= 0.50
+    assert exp.get("Big Tech", 0.0) == pytest.approx(0.48, abs=1e-3)
+
+
+def test_rebalance_preserves_already_diversified_portfolio():
+    from engine.o1_exchange import compute_optimal_rebalance_weights
+
+    original = {"NVDA": 0.20, "GLD": 0.20, "JPM": 0.20, "XOM": 0.20, "USDC": 0.20}
+    target = compute_optimal_rebalance_weights(original)
+    assert target == original
+

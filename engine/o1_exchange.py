@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from engine.universe import GROUPS
 from engine.wallet import (
     KNOWN_BASE_TOKENS,
     encode_erc8021_suffix,
@@ -174,6 +175,61 @@ def compute_optimal_rebalance_weights(current_weights: Dict[str, float]) -> Dict
         if other_keys:
             for k in other_keys:
                 target[k] = max(0.05, target[k] - needed / len(other_keys))
+
+    # Enforce sector-group exposure cap (< 50% penalty threshold) while conserving weight
+    sector_cap = 0.48
+    cross_sector_pool = ["USDC", "GLD", "JPM", "COST", "XOM", "AAPL", "MSFT", "BTC-USD"]
+    s_pre = sum(target.values())
+    if s_pre > 0:
+        target = {k: v / s_pre for k, v in target.items() if v > 0}
+
+    for _ in range(6):
+        group_totals: Dict[str, float] = {}
+        for k, w in target.items():
+            g = GROUPS.get(k, "Other")
+            group_totals[g] = group_totals.get(g, 0.0) + w
+
+        over_groups = {g: tot for g, tot in group_totals.items() if tot > sector_cap + 1e-6}
+        if not over_groups:
+            break
+
+        excess = 0.0
+        for g, tot in over_groups.items():
+            scale = sector_cap / tot
+            for k in list(target.keys()):
+                if GROUPS.get(k, "Other") == g:
+                    target[k] *= scale
+            excess += tot - sector_cap
+            group_totals[g] = sector_cap
+
+        # Allocate excess across non-breaching groups, prioritizing defensive anchors first
+        candidates: List[str] = []
+        for tk in ["USDC", "GLD"]:
+            if GROUPS.get(tk, "Other") not in over_groups and tk not in candidates:
+                candidates.append(tk)
+        for tk in target:
+            if GROUPS.get(tk, "Other") not in over_groups and tk not in candidates:
+                candidates.append(tk)
+        for tk in cross_sector_pool:
+            if GROUPS.get(tk, "Other") not in over_groups and tk not in candidates:
+                candidates.append(tk)
+
+        for tk in candidates:
+            if excess <= 1e-9:
+                break
+            g = GROUPS.get(tk, "Other")
+            cur_w = target.get(tk, 0.0)
+            cur_g = group_totals.get(g, 0.0)
+            headroom = min(max_cap - cur_w, sector_cap - cur_g)
+            if headroom <= 1e-9:
+                continue
+            add = min(excess, headroom)
+            target[tk] = cur_w + add
+            group_totals[g] = cur_g + add
+            excess -= add
+
+        if excess > 1e-6:
+            break
 
     # Normalize cleanly to 1.0
     s = sum(target.values())
