@@ -29,7 +29,9 @@ def volatility(pr: pd.Series) -> float:
 
 
 def max_drawdown(pr: pd.Series) -> float:
-    value = (1 + pr).cumprod()
+    # Prepend 1.0 to ensure the wealth curve starts from initial capital.
+    # This prevents understating drawdown if the first period is a loss.
+    value = pd.concat([pd.Series([1.0]), (1 + pr).cumprod()])
     return float((value / value.cummax() - 1).min())
 
 

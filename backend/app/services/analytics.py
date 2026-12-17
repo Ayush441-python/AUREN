@@ -150,9 +150,14 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
     norm_prices = (prices / prices.iloc[0] * 100).round(2)
 
     value = (1 + pr).cumprod()
-    cum_ret = pd.concat([pd.Series([1.0], index=[start]), value]) * 100
-    dd = value / value.cummax() - 1
-    dd_series = pd.concat([pd.Series([0.0], index=[start]), dd])
+    # Wealth series starting from 1.0 at start date
+    cum_ret = pd.concat([pd.Series([1.0], index=[start]), value])
+    
+    # MDD calculation must also include the initial 1.0 peak
+    dd = cum_ret / cum_ret.cummax() - 1
+    dd_series = dd
+    
+    cum_ret = cum_ret * 100
 
     dates = [d.strftime("%Y-%m-%d") for d in prices.index]
 
