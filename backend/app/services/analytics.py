@@ -112,9 +112,10 @@ def load_aligned_prices(tickers: List[str], period: str) -> pd.DataFrame:
             detail=f"No price data available for: {missing}. Try again shortly or remove them.",
         )
 
-    aligned = prices[tickers].ffill(limit=3).dropna()
+    selected = prices[tickers].dropna(how="all")
+    aligned = selected.ffill(limit=3).dropna()
     if len(aligned) < 30:
-        aligned = prices[tickers].dropna()
+        aligned = selected.dropna()
 
     if len(aligned) < 30:
         short_tickers = [t for t in tickers if len(prices[t].dropna()) < 30]

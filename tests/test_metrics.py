@@ -73,3 +73,40 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_volatility_annualizes_crypto_calendar_by_365_and_equities_by_252():
+    import numpy as np
+
+    daily = [0.01, -0.01] * 20
+    weekday_idx = pd.bdate_range("2025-01-01", periods=len(daily))
+    calendar_idx = pd.date_range("2025-01-01", periods=len(daily), freq="D")
+
+    pr_eq = pd.Series(daily, index=weekday_idx)
+    pr_crypto = pd.Series(daily, index=calendar_idx)
+
+    assert volatility(pr_eq) == pytest.approx(pr_eq.std() * np.sqrt(252))
+    assert volatility(pr_crypto) == pytest.approx(pr_crypto.std() * np.sqrt(365))
+    assert volatility(pr_crypto, periods_per_year=252) == pytest.approx(pr_crypto.std() * np.sqrt(252))
+
+
+def test_load_aligned_prices_drops_all_nan_weekend_rows_for_equities():
+    import numpy as np
+    from backend.app.services.analytics import load_aligned_prices
+    from engine.metrics import portfolio_returns
+
+    # Pure equity should NOT inherit synthetic 0% weekend returns from crypto calendar rows
+    aligned = load_aligned_prices(["GOOGL"], "2y")
+    assert not (aligned.index.dayofweek >= 5).any()
+
+    pr_eq = portfolio_returns(aligned, pd.Series({"GOOGL": 1.0}))
+    vol_eq = volatility(pr_eq)
+    assert vol_eq == pytest.approx(float(pr_eq.std() * np.sqrt(252)))
+    assert vol_eq > 0.30  # GOOGL true 2y annualised vol (~33.3%) exceeds 30% high-vol rule
+
+    # Mixed 99.9% GOOGL + 0.1% BTC-USD must remain continuous with pure GOOGL (no -17% cliff)
+    mixed = load_aligned_prices(["GOOGL", "BTC-USD"], "2y")
+    pr_mixed = portfolio_returns(mixed, pd.Series({"GOOGL": 0.999, "BTC-USD": 0.001}))
+    vol_mixed = volatility(pr_mixed)
+    assert abs(vol_mixed - vol_eq) < 0.01
+
