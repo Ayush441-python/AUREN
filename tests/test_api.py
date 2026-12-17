@@ -107,3 +107,25 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_risk_stress_preserves_precision_for_small_holding(monkeypatch):
+    """A 0.1% NVDA holding must keep its full NVDA-falls-15% return (-0.00015),
+    so a $1,000,000 portfolio loses $150 (ending at $999,850), not $100."""
+    import pandas as pd
+    import pytest
+
+    import backend.app.main as api_module
+
+    dates = pd.bdate_range("2026-01-02", periods=30)
+    frame = pd.DataFrame({"NVDA": range(100, 130), "COST": range(150, 180)},
+                         index=dates, dtype=float)
+    monkeypatch.setattr(api_module, "load_prices", lambda tickers, period="2y": frame[list(tickers)])
+
+    response = client.post("/risk", json={"weights": {"NVDA": 0.1, "COST": 99.9}})
+    assert response.status_code == 200
+    impact = response.json()["stress"]["NVDA falls 15%"]
+    assert impact == pytest.approx(-0.00015, rel=1e-9)
+    portfolio_value = 1_000_000
+    assert round(impact * portfolio_value, 2) == -150.0
+    assert round(portfolio_value * (1 + impact), 2) == 999_850.0
