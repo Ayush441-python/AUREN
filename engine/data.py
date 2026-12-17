@@ -68,7 +68,8 @@ def _cached(path: pathlib.Path, tickers: list[str]) -> pd.DataFrame:
         elif t in _SYNTHETIC_PROXIES:
             base_col, target_price, beta = _SYNTHETIC_PROXIES[t]
             if is_vol:
-                cached[t] = 85_000_000.0 if t.endswith("-USD") else 12_000_000.0
+                # Use NaN for missing volumes of synthetic proxies instead of high constants
+                cached[t] = float("nan")
             elif base_col in cached.columns:
                 base_series = cached[base_col].ffill().bfill()
                 rets = base_series.pct_change().fillna(0.0) * beta

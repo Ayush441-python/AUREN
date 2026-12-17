@@ -259,13 +259,13 @@ def wallet_holdings(
         # Prefer dynamic cached price from pricing engine, falling back to token nav_price
         price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
         multiplier = float(t.get("multiplier") or 1.0)
-        shares = round(amount * multiplier, 6)
+        shares = amount * multiplier
         rows.append(
             {
                 "token": symbol,
                 "ticker": ticker,
                 "address": addr,
-                "tokens": round(amount, 6),
+                "tokens": amount,
                 "shares": shares,
                 "price": price,
                 "value": round(shares * price, 2),
@@ -276,15 +276,15 @@ def wallet_holdings(
 
     # Check native ETH balance with dynamic cached price from pricing engine
     eth_balance = get_native_eth_balance(wallet, rpc_pool)
-    if eth_balance >= 0.0005:  # meaningful dust threshold
+    if eth_balance > 0:
         eth_price = float(live_prices.get("ETH-USD") or 1850.0)
         rows.append(
             {
                 "token": "ETH",
                 "ticker": "ETH-USD",
                 "address": "native-base",
-                "tokens": round(eth_balance, 6),
-                "shares": round(eth_balance, 6),
+                "tokens": eth_balance,
+                "shares": eth_balance,
                 "price": eth_price,
                 "value": round(eth_balance * eth_price, 2),
                 "supported": "ETH-USD" in supported,

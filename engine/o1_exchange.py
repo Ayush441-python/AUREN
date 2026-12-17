@@ -96,11 +96,15 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
             ranked_addresses.append(addr)
 
     enriched: List[Dict[str, Any]] = []
+    # Map of addresses that actually appeared in the o1 Alpha feed to their 1-based rank
+    # (Benjamin Kincses: ensure only feed-present tokens get an alpha_rank)
+    feed_ranks = {addr: i for i, addr in enumerate(raw_addresses, start=1)}
+
     for idx, addr in enumerate(ranked_addresses[:100], start=1):
         meta = catalog.get(addr)
         enriched.append(
             {
-                "alpha_rank": idx,
+                "alpha_rank": feed_ranks.get(addr),
                 "contract_address": addr,
                 "symbol": meta["symbol"] if meta else f"TOKEN_{addr[:6]}",
                 "ticker": meta["ticker"] if meta else None,
