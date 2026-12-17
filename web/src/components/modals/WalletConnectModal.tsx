@@ -74,13 +74,12 @@ export function WalletConnectModal({
         onClose();
         return;
       }
-      // Wallet has no supported holdings: connect as empty wallet with zero statistics
-      onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
-      onClose();
+      // Wallet has no supported holdings: show notice and keep modal open
+      setEmptyNotice(
+        `No supported tokenized stocks or Base holdings detected in ${shortAddress(address)} yet.`
+      );
     } catch {
-      // In case backend is asleep or times out, still allow user to connect their wallet address with empty statistics
-      onSelectPortfolio({}, `${labelPrefix} (${shortAddress(address)})`);
-      onClose();
+      setErrorMessage("The wallet service did not respond. Please try again or load a demo portfolio.");
     }
   };
 
