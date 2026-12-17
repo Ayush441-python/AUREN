@@ -1404,9 +1404,6 @@
     }
 
     async function analyzePortfolio(weights, name) {
-      state.weights = weights;
-      state.portfolioName = name;
-      document.getElementById("activePortfolioTitle").textContent = name;
       document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
       try {
         const res = await fetch("/risk", {
@@ -1415,6 +1412,14 @@
           body: JSON.stringify({ weights, period: "2y" })
         });
         const data = await res.json();
+        if (!res.ok) {
+          document.getElementById("engineStatusText").textContent = "Analysis Failed";
+          alert(`Analysis failed: ${data.detail || "Check input weights"}`);
+          return;
+        }
+        state.weights = weights;
+        state.portfolioName = name;
+        document.getElementById("activePortfolioTitle").textContent = name;
         state.riskData = data;
         document.getElementById("engineStatusText").textContent = "Live Engine · Base Mainnet";
         renderAllViews(data);
@@ -2200,9 +2205,9 @@
       // 6. Stacked Allocation Bar & Legend
       let bx = 60;
       sorted.forEach(([, w], idx) => {
-        const sw = Math.max(10, w * 1080);
+        const sw = Math.max(0, Math.min(w * 1080, 1140 - bx));
         ctx.fillStyle = ALLOC_PALETTE[idx % ALLOC_PALETTE.length];
-        ctx.fillRect(bx, 398, Math.min(sw, 1140 - bx), 15);
+        ctx.fillRect(bx, 398, sw, 15);
         bx += sw;
       });
       let lx = 60;
