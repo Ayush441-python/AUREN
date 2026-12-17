@@ -88,7 +88,7 @@ export function HistoricalCharts({ analysis }: HistoricalChartsProps) {
             </p>
           </div>
           <span className="font-mono text-[0.65rem] text-muted">
-            {chartData.length} observations
+            {dates.length} observations
           </span>
         </div>
 
