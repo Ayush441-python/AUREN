@@ -4,6 +4,8 @@ import time
 
 import pandas as pd
 
+from engine.universe import USD_QUOTED_TICKERS
+
 try:
     import yfinance as yf
 except ImportError:
@@ -138,3 +140,65 @@ def load_prices(tickers: list[str], period: str = "2y") -> pd.DataFrame:
 
 def load_volumes(tickers: list[str], period: str = "2y") -> pd.DataFrame:
     return _load("Volume", tickers, period, VOL_CACHE)
+
+
+class FxUnavailableError(ValueError):
+    """The supplied observations cannot be valued consistently in USD."""
+
+
+def get_quote_currency(ticker: str) -> str:
+    if ticker in USD_QUOTED_TICKERS or ticker.endswith("-USD"):
+        return "USD"
+    key = ("quote_currency", ticker)
+    now = time.time()
+    with _lock:
+        cached = _memo.get(key)
+        if cached and now - cached[0] < TTL_SECONDS:
+            return cached[1]
+    try:
+        currency = (yf.Ticker(ticker).info or {}).get("currency") if yf else None
+    except Exception:
+        currency = None
+    if not isinstance(currency, str) or not currency.strip():
+        raise FxUnavailableError(f"USD valuation unavailable: unknown quote currency for {ticker}.")
+    currency = currency.strip()
+    with _lock:
+        _memo[key] = (now, currency)
+    return currency
+
+
+def convert_prices_to_usd(prices: pd.DataFrame, period: str = "2y") -> pd.DataFrame:
+    """Convert local closes using past FX observations at most 3 calendar days old.
+
+    Yahoo's <CCY>=X series is quoted as CCY per USD. Missing/invalid rates
+    fail explicitly rather than producing native-currency or stale USD values.
+    Align stock trading calendars before calling this function; never fill its
+    output to conceal missing FX coverage.
+    """
+    subunits = {"GBp": ("GBP", 100.0), "GBX": ("GBP", 100.0),
+                "ILA": ("ILS", 100.0), "ILX": ("ILS", 100.0),
+                "ZAc": ("ZAR", 100.0), "ZAC": ("ZAR", 100.0)}
+    conversions = {}
+    for ticker in prices.columns:
+        currency = get_quote_currency(str(ticker))
+        currency, divisor = subunits.get(currency, (currency.upper(), 1.0))
+        if currency != "USD":
+            conversions[ticker] = (f"{currency}=X", divisor)
+    if not conversions:
+        return prices
+
+    fx = load_prices(sorted({symbol for symbol, _ in conversions.values()}), period=period)
+    result = prices.copy()
+    for ticker, (symbol, divisor) in conversions.items():
+        if symbol not in fx.columns:
+            raise FxUnavailableError(f"USD valuation unavailable: missing FX data for {ticker} ({symbol}).")
+        rates = fx[symbol].dropna().sort_index()
+        rates = rates[~rates.index.duplicated(keep="last")]
+        aligned = rates.reindex(prices.index, method="ffill", tolerance=pd.Timedelta(days=3))
+        valid = aligned.gt(0) & aligned.lt(float("inf"))
+        if not valid[prices[ticker].notna()].all():
+            raise FxUnavailableError(
+                f"USD valuation unavailable: missing, invalid or expired FX for {ticker} ({symbol})."
+            )
+        result[ticker] = prices[ticker] / divisor / aligned
+    return result
