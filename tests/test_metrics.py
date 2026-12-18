@@ -73,3 +73,35 @@ def test_stress_scenario():
     w = pd.Series([0.5, 0.5], index=["NVDA", "GLD"])
     shocks = {"Big Tech": -0.20}
     assert stress(w, shocks) == pytest.approx(-0.10)
+
+
+def test_drawdown_captures_first_period_loss_from_initial_capital():
+    pr = pd.Series([-0.20, -0.15, 0.05])
+    assert max_drawdown(pr) == pytest.approx(-0.32)
+
+
+def test_volatility_annualizes_weekend_series_with_calendar_year():
+    import numpy as np
+
+    daily = [0.01, -0.01] * 20
+    calendar = pd.Series(daily, index=pd.date_range("2025-01-01", periods=len(daily), freq="D"))
+    weekdays = pd.Series(daily, index=pd.bdate_range("2025-01-01", periods=len(daily)))
+    assert volatility(calendar) == pytest.approx(calendar.std() * np.sqrt(365))
+    assert volatility(weekdays) == pytest.approx(weekdays.std() * np.sqrt(252))
+
+
+def test_aligned_equity_prices_drop_all_nan_weekend_rows(monkeypatch):
+    import numpy as np
+    import backend.app.services.analytics as analytics
+
+    idx = pd.date_range("2025-01-01", periods=60, freq="D")
+    frame = pd.DataFrame({"AAPL": np.arange(60, dtype=float)}, index=idx)
+    frame.loc[frame.index.dayofweek >= 5, "AAPL"] = np.nan
+    monkeypatch.setattr(
+        analytics,
+        "_get_load_prices_fn",
+        lambda: (lambda tickers, period="2y": frame[list(tickers)]),
+    )
+
+    aligned = analytics.load_aligned_prices(["AAPL"], "1y")
+    assert not (aligned.index.dayofweek >= 5).any()

@@ -24,12 +24,15 @@ def portfolio_returns(prices: pd.DataFrame, w: pd.Series) -> pd.Series:
     return r @ w  # assumes weights held constant each day
 
 
-def volatility(pr: pd.Series) -> float:
-    return float(pr.std() * np.sqrt(252))  # annualised
+def volatility(pr: pd.Series, periods_per_year: float | None = None) -> float:
+    if periods_per_year is None:
+        is_calendar = isinstance(pr.index, pd.DatetimeIndex) and (pr.index.dayofweek >= 5).any()
+        periods_per_year = 365.0 if is_calendar else 252.0
+    return float(pr.std() * np.sqrt(periods_per_year))
 
 
 def max_drawdown(pr: pd.Series) -> float:
-    value = (1 + pr).cumprod()
+    value = pd.concat([pd.Series([1.0]), (1 + pr).cumprod()], ignore_index=True)
     return float((value / value.cummax() - 1).min())
 
 
