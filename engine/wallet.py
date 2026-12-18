@@ -6,10 +6,15 @@ import logging
 import os
 import pathlib
 import re
+import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pandas as pd
 import requests
+
+# Support running as a script or as part of the engine package
+if __package__ is None:
+    sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 from engine.data import get_latest_prices
 

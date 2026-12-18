@@ -107,3 +107,58 @@ def test_wallet_endpoint_shape(monkeypatch):
     assert data["portfolio"] == {"NVDA": 1.0}
     assert data["holdings"][0]["ticker"] == "NVDA"
     assert data["total_value"] == 200.0
+
+
+def test_attest_encode_builder_code_validation():
+    base_payload = {
+        "score": 50,
+        "level": "Medium",
+        "top_asset": "NVDA",
+        "portfolio_name": "P"
+    }
+    # Valid: exact 32 chars
+    assert client.post("/attest/encode", json={**base_payload, "builder_code": "a" * 32}).status_code == 200
+    # Valid: empty
+    assert client.post("/attest/encode", json={**base_payload, "builder_code": ""}).status_code == 200
+    # Invalid: 33 chars
+    assert client.post("/attest/encode", json={**base_payload, "builder_code": "a" * 33}).status_code == 422
+    # Invalid: uppercase
+    assert client.post("/attest/encode", json={**base_payload, "builder_code": "BC_AUREN"}).status_code == 422
+    # Invalid: punctuation
+    assert client.post("/attest/encode", json={**base_payload, "builder_code": "bc_auren,other"}).status_code == 422
+    # Invalid: non-ASCII
+    assert client.post("/attest/encode", json={**base_payload, "builder_code": "bc_auren_🚀"}).status_code == 422
+
+
+def test_rebalance_builder_code_validation():
+    base_payload = {
+        "weights": {"NVDA": 100},
+        "portfolio_value": 10000,
+        "period": "1y"
+    }
+    # Valid: exact 32 chars (might return 200 or 500 depending on data, but not 422)
+    assert client.post("/rebalance", json={**base_payload, "builder_code": "a" * 32}).status_code != 422
+    # Valid: empty
+    assert client.post("/rebalance", json={**base_payload, "builder_code": ""}).status_code != 422
+    # Invalid: 33 chars
+    assert client.post("/rebalance", json={**base_payload, "builder_code": "a" * 33}).status_code == 422
+    # Invalid: uppercase
+    assert client.post("/rebalance", json={**base_payload, "builder_code": "BC_AUREN"}).status_code == 422
+    # Invalid: punctuation
+    assert client.post("/rebalance", json={**base_payload, "builder_code": "bc_auren,other"}).status_code == 422
+    # Invalid: non-ASCII
+    assert client.post("/rebalance", json={**base_payload, "builder_code": "bc_auren_🚀"}).status_code == 422
+
+
+def test_rebalance_no_price_loading_on_invalid_input(monkeypatch):
+    import engine.data as data_module
+    def fail_if_called(*args, **kwargs):
+        raise RuntimeError("Price loading should not be called on invalid input")
+    monkeypatch.setattr(data_module, "get_latest_prices", fail_if_called)
+
+    payload = {
+        "weights": {"NVDA": 100},
+        "builder_code": "a" * 33  # Invalid length
+    }
+    response = client.post("/rebalance", json=payload)
+    assert response.status_code == 422

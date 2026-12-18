@@ -2,6 +2,7 @@ from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
 
 PERIOD_PATTERN = r"^(\d{1,2}(mo|y)|ytd|max)$"
+BUILDER_CODE_PATTERN = r"^[0-9a-z_]{0,32}$"
 
 
 class PortfolioRequest(BaseModel):
@@ -68,6 +69,7 @@ class AttestEncodeRequest(BaseModel):
     portfolio_name: str = Field(default="Base Portfolio", description="Portfolio name")
     builder_code: str = Field(
         default="bc_auren",
+        pattern=BUILDER_CODE_PATTERN,
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
 
@@ -94,6 +96,7 @@ class RebalanceRequest(BaseModel):
     )
     builder_code: str = Field(
         default="bc_auren",
+        pattern=BUILDER_CODE_PATTERN,
         description="Base Builder Code (bc_...) for ERC-8021 calldata attribution",
     )
 
