@@ -16,16 +16,14 @@ import { Activity, TrendingDown } from "lucide-react";
 import { formatPercent, formatShortDate } from "@/lib/format";
 import { EmptyState } from "@/components/ui/States";
 import type { RiskAnalysis } from "@/lib/types";
+import {
+  buildHistoricalChartData,
+  type HistoricalChartPoint,
+} from "./historicalChartData";
 
 interface HistoricalChartsProps {
   analysis: RiskAnalysis;
 }
-
-type ChartPoint = {
-  date: string;
-  Portfolio: number | null;
-  Drawdown: number | null;
-} & Record<string, string | number | null>;
 
 // Institutional muted complementary colors
 const seriesColors = ["#7B8794", "#4E937A", "#B78652", "#9C6ADE", "#5275B7"];
@@ -39,25 +37,11 @@ const axisStyle = {
 export function HistoricalCharts({ analysis }: HistoricalChartsProps) {
   const { dates, price_series, drawdown_series } = analysis;
 
-  const chartData = useMemo<ChartPoint[]>(() => {
-    if (!dates?.length || !price_series?.Portfolio?.length) return [];
-    const step = Math.max(1, Math.floor(dates.length / 100));
-    const points: ChartPoint[] = [];
-    for (let index = 0; index < dates.length; index += step) {
-      const point: ChartPoint = {
-        date: dates[index],
-        Portfolio: price_series.Portfolio[index] ?? null,
-        Drawdown: drawdown_series?.[index] != null ? drawdown_series[index] * 100 : null,
-      };
-      Object.keys(price_series).forEach((ticker) => {
-        if (ticker !== "Portfolio") {
-          point[ticker] = price_series[ticker]?.[index] ?? null;
-        }
-      });
-      points.push(point);
-    }
-    return points;
-  }, [dates, price_series, drawdown_series]);
+  const historicalData = useMemo(
+    () => buildHistoricalChartData(dates, price_series, drawdown_series),
+    [dates, price_series, drawdown_series],
+  );
+  const chartData: HistoricalChartPoint[] = historicalData.points;
 
   const comparisonKeys = Object.keys(price_series).filter((key) => key !== "Portfolio");
   const hasDrawdown = chartData.some((point) => point.Drawdown !== null);
@@ -88,7 +72,10 @@ export function HistoricalCharts({ analysis }: HistoricalChartsProps) {
             </p>
           </div>
           <span className="font-mono text-[0.65rem] text-muted">
-            {chartData.length} observations
+            {historicalData.sourceCount} observations
+            {chartData.length !== historicalData.sourceCount
+              ? ` · ${chartData.length} plotted`
+              : ""}
           </span>
         </div>
 
