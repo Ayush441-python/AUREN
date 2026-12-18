@@ -15,6 +15,7 @@ import type { RiskAnalysis } from "@/lib/types";
 import { formatNumber, formatPercent, formatSignedPercent } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { chartSeries, formatReturnPct, hasRealReturn } from "@/lib/scorecardReturn";
 
 interface ShareScorecardModalProps {
   isOpen: boolean;
@@ -162,16 +163,21 @@ export function ShareScorecardModal({
     [data.normalized_weights]
   );
 
-  const portfolioSeries = useMemo(() => {
-    const s = data.price_series?.["Portfolio"] || [];
-    return s.length > 2 ? s : [100, 104, 102, 109, 115, 112, 121, 128];
-  }, [data.price_series]);
+  const rawPortfolioSeries = useMemo(
+    () => data.price_series?.["Portfolio"],
+    [data.price_series]
+  );
 
-  const totalReturnPct = useMemo(() => {
-    const first = portfolioSeries[0] || 100;
-    const last = portfolioSeries[portfolioSeries.length - 1] || 100;
-    return (((last - first) / first) * 100).toFixed(1);
-  }, [portfolioSeries]);
+  const portfolioSeries = useMemo(() => chartSeries(rawPortfolioSeries), [rawPortfolioSeries]);
+
+  // The real series, not the drawing fallback: a book that lost 100% must read -100.0%, and an
+  // empty history must read "n/a" instead of the +28.0% the sample sparkline would imply.
+  const totalReturnPct = useMemo(() => formatReturnPct(rawPortfolioSeries), [rawPortfolioSeries]);
+  const returnKnown = useMemo(() => hasRealReturn(rawPortfolioSeries), [rawPortfolioSeries]);
+  // "+12.3%", "-100.0%", or "n/a" when there is no real series to measure.
+  const returnLabel = returnKnown
+    ? `${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`
+    : "n/a";
 
   const shareText = useMemo(() => {
     const tagLine = customHandle.trim()
@@ -195,7 +201,7 @@ export function ShareScorecardModal({
       return [
         `⚡ My Base RWA & Crypto portfolio just earned the "${archetype.title}" badge on AUREN with a ${data.score}/100 Risk Score.`,
         "",
-        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`,
+        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${returnLabel}`,
         "",
         `Can your portfolio beat my risk-adjusted profile on @base? #StocksMaxxing`,
       ].join("\n");
@@ -357,13 +363,13 @@ export function ShareScorecardModal({
       80,
       254
     );
-    ctx.fillStyle = Number(totalReturnPct) >= 0 ? "#36A879" : "#EF4444";
+    ctx.fillStyle = !returnKnown
+      ? "#9299A3"
+      : Number(totalReturnPct) >= 0
+        ? "#36A879"
+        : "#EF4444";
     ctx.font = "bold 14px monospace";
-    ctx.fillText(
-      `${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}% CUMULATIVE`,
-      570,
-      254
-    );
+    ctx.fillText(`${returnLabel.toUpperCase()} CUMULATIVE`, 570, 254);
 
     // Draw actual portfolio price series curve
     const minP = Math.min(...portfolioSeries);
@@ -664,8 +670,7 @@ export function ShareScorecardModal({
                   color: theme.accent,
                 }}
               >
-                {data.level} Risk · {Number(totalReturnPct) >= 0 ? "+" : ""}
-                {totalReturnPct}% 2Y
+                {data.level} Risk · {returnLabel} 2Y
               </span>
             </div>
           </div>
