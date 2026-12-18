@@ -116,12 +116,23 @@ function computeArchetype(data: RiskAnalysis): {
     subtitle = "Aggressive concentration & high-volatility conviction profile";
   }
 
-  const hashSeed = Math.abs(
-    Math.round(
-      data.score * 137 +
-        data.volatility * 10000 +
-        data.concentration.effective_assets * 313
-    )
+  const allocation = Object.entries(data.normalized_weights || {})
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([t, w]) => `${t}:${Math.round(w * 10000)}`)
+    .join("|");
+  const allocationSeed =
+    Array.from(allocation).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) %
+    0x10000;
+  const hashSeed = (
+    (Math.abs(
+      Math.round(
+        data.score * 137 +
+          data.volatility * 10000 +
+          data.concentration.effective_assets * 313
+      )
+    ) +
+      allocationSeed) %
+    0x10000
   )
     .toString(16)
     .toUpperCase()
