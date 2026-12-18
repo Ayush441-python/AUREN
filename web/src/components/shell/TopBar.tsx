@@ -6,6 +6,7 @@ import { ChevronDown, ShieldAlert, Sparkles, Plus, Wallet, ExternalLink, Check }
 interface TopBarProps {
   portfolioName?: string;
   onNewPortfolio?: () => void;
+  onSelectPortfolio?: (name: string) => void;
   onOpenWalletModal?: () => void;
   walletAddress?: string | null;
   activeTab?: string;
@@ -15,6 +16,7 @@ export function TopBar({
   portfolioName = "Sample: Balanced Multi-Asset",
   onNewPortfolio,
   onOpenWalletModal,
+  onSelectPortfolio,
   walletAddress,
 }: TopBarProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -42,21 +44,21 @@ export function TopBar({
                 Institutional Workspaces
               </div>
               <button
-                onClick={() => setDropdownOpen(false)}
+                onClick={() => { setDropdownOpen(false); if (onSelectPortfolio) onSelectPortfolio("Balanced Multi-Asset"); }}
                 className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-[#F5F6F7] hover:bg-[#26262C]"
               >
                 <span>Balanced Multi-Asset</span>
                 <span className="font-mono text-[11px] text-[#A1A4AB]">5 assets</span>
               </button>
               <button
-                onClick={() => setDropdownOpen(false)}
+                onClick={() => { setDropdownOpen(false); if (onSelectPortfolio) onSelectPortfolio("Mega-Cap Tech Focus"); }}
                 className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-[#A1A4AB] hover:bg-[#26262C] hover:text-[#F5F6F7]"
               >
                 <span>Mega-Cap Tech Focus</span>
                 <span className="font-mono text-[11px] text-[#6B6E76]">4 assets</span>
               </button>
               <button
-                onClick={() => setDropdownOpen(false)}
+                onClick={() => { setDropdownOpen(false); if (onSelectPortfolio) onSelectPortfolio("Digital Asset Core"); }}
                 className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-[#A1A4AB] hover:bg-[#26262C] hover:text-[#F5F6F7]"
               >
                 <span>Digital Asset Core</span>

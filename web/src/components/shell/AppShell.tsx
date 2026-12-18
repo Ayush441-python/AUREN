@@ -16,6 +16,7 @@ interface AppShellProps {
   onSelectTab?: (tab: any) => void;
   portfolioName?: string;
   onNewPortfolio?: () => void;
+  onSelectPortfolio?: (name: string) => void;
   onOpenWalletModal?: () => void;
   walletAddress?: string | null;
 }
@@ -26,6 +27,7 @@ function ShellInner({
   onSelectTab,
   portfolioName = "Sample: Balanced Multi-Asset",
   onNewPortfolio,
+  onSelectPortfolio,
   onOpenWalletModal,
   walletAddress,
 }: AppShellProps) {
@@ -59,6 +61,7 @@ function ShellInner({
               portfolioName={portfolioName}
               onNewPortfolio={onNewPortfolio}
               onOpenWalletModal={onOpenWalletModal}
+              onSelectPortfolio={onSelectPortfolio}
               walletAddress={walletAddress}
               activeTab={currentTab as any}
             />
