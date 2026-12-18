@@ -89,6 +89,8 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
             seen.add(addr)
             ranked_addresses.append(addr)
 
+    ranked_count = len(ranked_addresses)
+
     # Also ensure our verified B20 & Base ecosystem contracts are represented in the enriched view
     for addr in catalog:
         if addr not in seen:
@@ -100,7 +102,7 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
         meta = catalog.get(addr)
         enriched.append(
             {
-                "alpha_rank": idx,
+                "alpha_rank": idx if source != "live_o1_api" or idx <= ranked_count else None,
                 "contract_address": addr,
                 "symbol": meta["symbol"] if meta else f"TOKEN_{addr[:6]}",
                 "ticker": meta["ticker"] if meta else None,

@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import Mock
 from fastapi.testclient import TestClient
 from backend.app.main import app, _normalize_and_validate_weights
 from engine.universe import SECTORS, GROUPS, classify_and_register_ticker
@@ -208,6 +209,39 @@ def test_erc8021_builder_code_encoding_and_decoding():
     assert dec_data["erc8021_verified"] is True
     assert dec_data["builder_code"] == "bc_c4zqoeov"
     assert dec_data["is_auren_audit"] is True
+
+
+def test_o1_alpha_ranks_only_live_feed_tokens(monkeypatch):
+    import engine.o1_exchange as o1_mod
+
+    usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    upstream = Mock(status_code=200)
+    upstream.json.return_value = [usdc]
+    monkeypatch.setattr(o1_mod.requests, "get", lambda *args, **kwargs: upstream)
+
+    result = o1_mod.fetch_o1_alpha_tokens(network_id=8453)
+
+    assert result["source"] == "live_o1_api"
+    assert result["count"] > 1
+    assert result["tokens"][0]["contract_address"] == usdc
+    assert result["tokens"][0]["alpha_rank"] == 1
+    assert all(token["alpha_rank"] is None for token in result["tokens"][1:])
+
+
+def test_o1_alpha_fallback_ranks_entire_catalog(monkeypatch):
+    import engine.o1_exchange as o1_mod
+
+    def unreachable(*args, **kwargs):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(o1_mod.requests, "get", unreachable)
+
+    result = o1_mod.fetch_o1_alpha_tokens(network_id=8453)
+
+    assert result["source"] == "verified_base_8453_fallback"
+    assert [token["alpha_rank"] for token in result["tokens"]] == list(
+        range(1, result["count"] + 1)
+    )
 
 
 def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
