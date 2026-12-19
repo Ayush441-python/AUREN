@@ -166,14 +166,17 @@ def compute_optimal_rebalance_weights(current_weights: Dict[str, float]) -> Dict
         for k in recipients:
             target[k] = min(max_cap, target[k] + add_each)
 
-    # Guarantee a minimum 15% defensive anchor (USDC) if volatility/concentration was high
-    if "USDC" not in target or target.get("USDC", 0.0) < 0.14:
-        needed = 0.15 - target.get("USDC", 0.0)
-        target["USDC"] = 0.15
+    minimum_cash = 0.15
+    cash = target.get("USDC", 0.0)
+    if cash < minimum_cash:
+        needed = minimum_cash - cash
         other_keys = [k for k in target if k != "USDC" and target[k] > 0.05]
-        if other_keys:
-            for k in other_keys:
-                target[k] = max(0.05, target[k] - needed / len(other_keys))
+        for k in other_keys:
+            target[k] = max(0.05, target[k] - needed / len(other_keys))
+
+        # If the 5% cutoffs limit the trim, preserve the cash floor after normalization.
+        non_cash = sum(weight for ticker, weight in target.items() if ticker != "USDC")
+        target["USDC"] = max(minimum_cash, non_cash * minimum_cash / (1 - minimum_cash))
 
     # Normalize cleanly to 1.0
     s = sum(target.values())
