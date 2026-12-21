@@ -1,6 +1,7 @@
 import re
 import sys
 from typing import Dict, List
+import numpy as np
 import pandas as pd
 from fastapi import HTTPException, status
 
@@ -64,13 +65,23 @@ def normalize_and_validate_weights(weights: Dict[str, float]) -> pd.Series:
         )
 
     w = pd.Series(clean_weights, dtype=float)
+    
+    # Reject non-finite values (NaN, Inf, -Inf)
+    if not np.isfinite(w).all():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Weights must be finite numbers",
+        )
+    
     if (w <= 0).any() or w.sum() <= 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Weights must be positive numbers summing to > 0",
         )
 
-    return w / w.sum()
+    # Scale by max to avoid overflow when summing very large values
+    w_scaled = w / w.max()
+    return w_scaled / w_scaled.sum()
 
 
 def _get_load_prices_fn():
