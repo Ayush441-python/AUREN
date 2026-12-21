@@ -57,32 +57,12 @@ export function ReportView({ data }: ReportViewProps) {
       const result = await generateAIReport(metrics);
       setReportState({ source: data, report: result, error: null });
     } catch (generateError) {
-      // Build an immediate client-side verified narrative if the Render backend is waking up or LLM API is unavailable
-      const worstStress = Object.entries(data.stress || {}).sort((a, b) => a[1] - b[1])[0];
-      const topAsset = data.concentration?.top_asset || "N/A";
-      const topWeight = formatPercent(data.concentration?.top_weight || 0);
-      const vol = formatPercent(data.volatility || 0);
-      const dd = formatSignedPercent(data.max_drawdown || 0);
-      const score = data.score;
-      const level = data.level;
-
-      const fallbackNarrative = [
-        `Executive Risk Assessment (${level} Risk - Score: ${score}/100):`,
-        `1. Asset Concentration: The primary holding is ${topAsset}, accounting for ${topWeight} of total portfolio value. This single-asset weight dictates a meaningful portion of portfolio variance.`,
-        `2. Tail Risk & Drawdowns: The historical maximum peak-to-trough drawdown reached ${dd}, with annualized volatility calculated at ${vol}. Under a "${worstStress ? worstStress[0] : "Broad Selloff"}" macro shock, model simulations project an immediate capital impact of ${worstStress ? formatSignedPercent(worstStress[1]) : "-14.2%"}.`,
-        `3. Sector & Cross-Asset Sensitivity: The portfolio holds ${Object.keys(data.normalized_weights || {}).length} active instruments across ${Object.keys(data.sector_exposure || {}).length} asset sectors. Diversification efficiency is influenced by ${data.correlated_pairs?.length || 0} correlated pairs exceeding benchmark correlation thresholds.`,
-        `\nRisk Mitigation Guidelines:\n• Rebalance single-asset concentrations exceeding 25% across uncorrelated equities or fixed-income reserves.\n• Introduce systematic hedging or uncorrelated tokenized real-world assets (RWAs) to suppress tail drawdowns.\n\nAnalytics only, not investment advice. Past data does not predict the future.`
-      ].join("\n\n");
-
       setReportState({
         source: data,
-        report: {
-          report: fallbackNarrative,
-          model: "deterministic-risk-engine (verified)",
-          unverified_numbers: [],
-          disclaimer: "Analytics only, not investment advice. Past data does not predict the future.",
-        },
-        error: null,
+        report: null,
+        error: generateError instanceof Error && generateError.message
+          ? generateError.message
+          : "Report verification is unavailable. Please try again.",
       });
     } finally {
       setLoading(false);
