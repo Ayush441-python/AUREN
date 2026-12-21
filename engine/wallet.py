@@ -256,8 +256,15 @@ def wallet_holdings(
             continue
         symbol = t.get("symbol", "?")
         ticker = t.get("ticker") or underlying_ticker(symbol)
-        # Prefer dynamic cached price from pricing engine, falling back to token nav_price
-        price = float(live_prices.get(ticker) or t.get("nav_price") or 0.0)
+        # Prefer observed NAV from token catalog (with timestamp) over synthetic proxy estimate
+        nav_price = t.get("nav_price")
+        nav_updated_at = t.get("nav_price_updated_at")
+        if nav_price and nav_updated_at:
+            price = float(nav_price)
+            nav_updated = nav_updated_at
+        else:
+            price = float(live_prices.get(ticker) or 0.0)
+            nav_updated = price_ts
         multiplier = float(t.get("multiplier") or 1.0)
         shares = round(amount * multiplier, 6)
         rows.append(
@@ -270,7 +277,7 @@ def wallet_holdings(
                 "price": price,
                 "value": round(shares * price, 2),
                 "supported": ticker in supported,
-                "nav_updated": price_ts or t.get("nav_price_updated_at"),
+                "nav_updated": nav_updated,
             }
         )
 
