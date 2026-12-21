@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from fractions import Fraction
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -180,6 +181,65 @@ def compute_optimal_rebalance_weights(current_weights: Dict[str, float]) -> Dict
     return {k: round(v / s, 4) for k, v in target.items() if v > 0.005}
 
 
+def _opening_cents(weights: Dict[str, float], total_cents: int) -> Dict[str, int]:
+    """Allocate whole cents by largest remainder so opening balances sum to the notional."""
+    amounts = {ticker: Fraction(str(weight)) for ticker, weight in weights.items()}
+    total_weight = sum(amounts.values())
+    exact = {ticker: total_cents * value / total_weight for ticker, value in amounts.items()}
+    balances = {ticker: int(value) for ticker, value in exact.items()}
+    remainder_order = sorted(balances, key=lambda t: (balances[t] - exact[t], t))
+    for ticker in remainder_order[:total_cents - sum(balances.values())]:
+        balances[ticker] += 1
+    return balances
+
+
+def project_order_bundle(
+    weights: Dict[str, float], orders: List[Dict[str, Any]], portfolio_value: float
+) -> Dict[str, Any]:
+    """Replay complete quoted USD legs, sales first, with zero fees or slippage."""
+    result: Dict[str, Any] = {"weights": None, "cash_usd": None, "risk": None, "reason": None}
+    total_cents = round(Fraction(str(portfolio_value)) * 100)
+    if total_cents < 1:
+        result["reason"] = "The portfolio value rounds to zero cents."
+        return result
+    balances = _opening_cents(weights, total_cents)
+    contracts = _build_contract_catalog()
+    for order in sorted(orders, key=lambda leg: leg["side"] != "SELL"):
+        src = contracts.get(order["tokenIn"].lower())
+        dst = contracts.get(order["tokenOut"].lower())
+        if not src or not dst or src["ticker"] == dst["ticker"]:
+            result["reason"] = "An order has an unknown route or swaps an asset for itself."
+            return result
+        selling, buying = src["ticker"], dst["ticker"]
+        routed_asset = selling if order["side"] == "SELL" else buying
+        if routed_asset != order["ticker"]:
+            result["reason"] = f"The contract in the {order['ticker']} order routes to {routed_asset}."
+            return result
+        cents = round(Fraction(str(order["amountUsd"])) * 100)
+        if balances.get(selling, 0) < cents:
+            result["reason"] = f"The {selling} balance cannot fund all quoted orders."
+            return result
+        balances[selling] = balances.get(selling, 0) - cents
+        balances[buying] = balances.get(buying, 0) + cents
+    result["weights"] = {ticker: cents / total_cents for ticker, cents in balances.items() if cents > 0}
+    result["cash_usd"] = balances.get("USDC", 0) / 100
+    return result
+
+
+def rebalance_risk_summary(risk: Dict[str, Any]) -> Dict[str, Any]:
+    concentration = risk["concentration"]
+    return {
+        "score": risk["score"],
+        "level": risk["level"],
+        "volatility": risk["volatility"],
+        "max_drawdown": risk["max_drawdown"],
+        "effective_assets": concentration["effective_assets"],
+        "top_asset": concentration["top_asset"],
+        "top_weight": concentration["top_weight"],
+        "reasons": risk.get("reasons", []),
+    }
+
+
 def build_o1_rebalance_plan(
     before_risk: Dict[str, Any],
     after_risk: Dict[str, Any],
@@ -272,26 +332,8 @@ def build_o1_rebalance_plan(
     return {
         "network_id": BASE_NETWORK_ID,
         "portfolio_value": portfolio_value,
-        "before": {
-            "score": before_risk["score"],
-            "level": before_risk["level"],
-            "volatility": before_risk["volatility"],
-            "max_drawdown": before_risk["max_drawdown"],
-            "effective_assets": before_risk["concentration"]["effective_assets"],
-            "top_asset": before_risk["concentration"]["top_asset"],
-            "top_weight": before_risk["concentration"]["top_weight"],
-            "reasons": before_risk.get("reasons", []),
-        },
-        "after": {
-            "score": after_risk["score"],
-            "level": after_risk["level"],
-            "volatility": after_risk["volatility"],
-            "max_drawdown": after_risk["max_drawdown"],
-            "effective_assets": after_risk["concentration"]["effective_assets"],
-            "top_asset": after_risk["concentration"]["top_asset"],
-            "top_weight": after_risk["concentration"]["top_weight"],
-            "reasons": after_risk.get("reasons", []),
-        },
+        "before": rebalance_risk_summary(before_risk),
+        "after": rebalance_risk_summary(after_risk),
         "score_reduction": max(0, int(before_risk["score"]) - int(after_risk["score"])),
         "target_weights": after_w,
         "trades": trades,

@@ -310,7 +310,10 @@ def compute_o1_rebalance(
     period: str = "2y",
     builder_code: str = "bc_auren",
 ) -> dict:
-    from engine.o1_exchange import build_o1_rebalance_plan, compute_optimal_rebalance_weights
+    from engine.o1_exchange import (
+        build_o1_rebalance_plan, compute_optimal_rebalance_weights,
+        project_order_bundle, rebalance_risk_summary,
+    )
 
     before_risk = compute_portfolio_risk(weights, period)
     target_weights = compute_optimal_rebalance_weights(before_risk["normalized_weights"])
@@ -321,5 +324,18 @@ def compute_o1_rebalance(
         portfolio_value=portfolio_value,
         builder_code=builder_code,
     )
+    starting = normalize_and_validate_weights(weights).to_dict()
+    projection = project_order_bundle(starting, plan["o1_order_bundle"]["orders"], portfolio_value)
+    projected = projection["weights"]
+    if projected == starting:
+        projection["risk"] = plan["before"]
+    elif projected:
+        try:
+            projection["risk"] = rebalance_risk_summary(compute_portfolio_risk(projected, period))
+        except HTTPException as exc:
+            if exc.status_code != 422:
+                raise
+            projection["reason"] = "Insufficient overlapping price history to score the projected holdings."
+    plan["execution_projection"] = projection
     return json_safe(plan)
 

@@ -210,6 +210,64 @@ def test_erc8021_builder_code_encoding_and_decoding():
     assert dec_data["is_auren_audit"] is True
 
 
+def test_rebalance_projects_the_orders_that_survive_the_minimum(monkeypatch):
+    import pandas as pd
+    import backend.app.main as main
+    import engine.o1_exchange as o1
+
+    dates = pd.bdate_range("2026-01-05", periods=40)
+    monkeypatch.setattr(main, "load_prices", lambda tickers, period: pd.DataFrame(
+        {ticker: range(100, 140) for ticker in tickers}, index=dates
+    ))
+    monkeypatch.setattr(o1, "fetch_o1_alpha_tokens", lambda *args: {"tokens": []})
+    starting = {"AAPL": 244, "MSFT": 244, "NVDA": 244, "USDC": 244, "BTC-USD": 24}
+    response = client.post("/rebalance", json={"weights": starting, "portfolio_value": 100_000})
+    assert response.status_code == 200
+    plan = response.json()
+    assert [(o["ticker"], o["amountUsd"]) for o in plan["o1_order_bundle"]["orders"]] == [
+        ("BTC-USD", 1600)
+    ]
+    assert plan["target_weights"]["USDC"] == 0.24
+    projection = plan["execution_projection"]
+    assert projection["weights"] == {
+        "AAPL": .244, "MSFT": .244, "NVDA": .244, "USDC": .228, "BTC-USD": .04
+    }
+    assert projection["cash_usd"] == 22_800
+    assert projection["risk"]["top_weight"] == .244
+    risk = client.post("/risk", json={"weights": projection["weights"]}).json()
+    assert projection["risk"]["score"] == risk["score"]
+    assert plan["after"]["top_weight"] == .24
+
+    # The same three small sales can also leave a retained buy entirely unfunded.
+    monkeypatch.setattr(o1, "compute_optimal_rebalance_weights", lambda _: {
+        "AAPL": .306, "MSFT": .306, "NVDA": .306, "USDC": .001, "BTC-USD": .081,
+    })
+    inputs = {"AAPL": 310, "MSFT": 310, "NVDA": 310, "USDC": 1, "BTC-USD": 69}
+    response = client.post("/rebalance", json={"weights": inputs, "portfolio_value": 100_000})
+    assert response.status_code == 200
+    projection = response.json()["execution_projection"]
+    assert projection["risk"] is None and projection["weights"] is None
+    assert "USDC" in projection["reason"]
+
+
+def test_order_projection_settles_sales_first_and_checks_contract_routes():
+    from engine.o1_exchange import USDC_BASE_ADDRESS, project_order_bundle
+
+    aapl = "0xb200000000000000000000c2e324d24d7eecd1fb"
+    btc = "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"
+    purchase = {"side": "BUY", "ticker": "BTC-USD", "tokenIn": USDC_BASE_ADDRESS,
+                "tokenOut": btc, "amountUsd": 24}
+    sale = {"side": "SELL", "ticker": "AAPL", "tokenIn": aapl,
+            "tokenOut": USDC_BASE_ADDRESS, "amountUsd": 24}
+    projection = project_order_bundle({"AAPL": 1}, [purchase, sale], 100)
+    assert projection["weights"] == {"AAPL": .76, "BTC-USD": .24}
+    assert projection["cash_usd"] == 0
+
+    for bad_order in [dict(purchase, ticker="GLD"), dict(purchase, tokenOut=USDC_BASE_ADDRESS)]:
+        invalid = project_order_bundle({"USDC": 1}, [bad_order], 100)
+        assert invalid["weights"] is None and invalid["reason"]
+
+
 def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
     # 1. Test GET /o1/alpha-tokens?networkId=8453
     alpha_res = client.get("/o1/alpha-tokens?networkId=8453")

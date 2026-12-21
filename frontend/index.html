@@ -1057,7 +1057,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                   <input type="number" id="o1PortfolioVal" class="input-field" value="100000" style="width:135px;padding:6px 10px;" oninput="runO1Rebalance()" />
-                  <button class="btn btn-gold" onclick="applyRebalancedWeights()">✓ Apply Rebalanced Portfolio</button>
+                  <button class="btn btn-gold" onclick="applyRebalancedWeights()">✓ Apply Target Portfolio</button>
                 </div>
               </div>
               <div class="panel-body">
@@ -1756,7 +1756,7 @@
             </div>
           </div>
           <div style="background:rgba(214,181,109,0.08);border:1px solid rgba(214,181,109,0.4);border-radius:10px;padding:16px;">
-            <div class="eyebrow">RISK REDUCTION DELTA</div>
+            <div class="eyebrow">TARGET RISK REDUCTION</div>
             <div class="mono" style="font-size:1.85rem;font-weight:700;color:var(--gold);margin-top:6px;">
               -${plan.score_reduction} pts
             </div>
@@ -1765,6 +1765,25 @@
             </div>
           </div>
         `;
+
+        const projection = plan.execution_projection;
+        if (projection) {
+          const summary = document.createElement("p");
+          summary.style.gridColumn = "1 / -1";
+          const parts = ["After quoted orders."];
+          if (projection.cash_usd !== null) {
+            const cash = projection.cash_usd.toLocaleString("en-US", {style: "currency", currency: "USD"});
+            parts.push(`${cash} in USDC.`);
+            if (projection.risk) {
+              const risk = projection.risk;
+              parts.push(`${risk.top_asset} is the largest holding at ${(risk.top_weight * 100).toFixed(2)}%. Risk score ${risk.score}/100.`);
+            }
+            parts.push("Assumes sales settle first, with zero fees and slippage.");
+          }
+          if (projection.reason) parts.push(projection.reason);
+          summary.textContent = parts.join(" ");
+          document.getElementById("o1CompareCards").append(summary);
+        }
 
         let tHtml = `<table class="corr-table"><thead><tr><th>Side</th><th>Asset (B20 / Base)</th><th>o1 Alpha Rank</th><th>Base Contract</th><th>Weight Shift</th><th>Order Size ($)</th><th>o1 Execution</th></tr></thead><tbody>`;
         plan.trades.forEach(t => {
