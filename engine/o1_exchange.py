@@ -205,8 +205,6 @@ def build_o1_rebalance_plan(
         w_old = float(before_w.get(tk, 0.0))
         w_new = float(after_w.get(tk, 0.0))
         delta = round(w_new - w_old, 4)
-        if abs(delta) < 0.005:
-            continue
 
         action = "BUY" if delta > 0 else "SELL"
         usd_amount = round(abs(delta) * portfolio_value, 2)
@@ -266,6 +264,39 @@ def build_o1_rebalance_plan(
             }
         )
 
+    # Calculate actual holdings after executing the filtered orders
+    # Start with before holdings in dollars
+    actual_holdings = {tk: float(before_w.get(tk, 0.0)) * portfolio_value for tk in all_tickers}
+    
+    # Apply each order to get actual post-trade holdings
+    for order in orders:
+        ticker = order["ticker"]
+        amount = order["amountUsd"]
+        if order["side"] == "BUY":
+            actual_holdings[ticker] = actual_holdings.get(ticker, 0.0) + amount
+        else:  # SELL
+            actual_holdings[ticker] = actual_holdings.get(ticker, 0.0) - amount
+    
+    # Calculate actual weights from holdings
+    total_value = sum(actual_holdings.values())
+    actual_weights = {tk: val / total_value for tk, val in actual_holdings.items() if val > 0}
+    
+    # Calculate actual concentration metrics
+    if actual_weights:
+        import pandas as pd
+        actual_w_series = pd.Series(actual_weights)
+        actual_hhi = float((actual_w_series ** 2).sum())
+        actual_top_asset = actual_w_series.idxmax()
+        actual_top_weight = float(actual_w_series.max())
+        actual_top3_weight = float(actual_w_series.nlargest(3).sum())
+        actual_effective_assets = 1 / actual_hhi
+    else:
+        actual_top_asset = ""
+        actual_top_weight = 0.0
+        actual_top3_weight = 0.0
+        actual_hhi = 0.0
+        actual_effective_assets = 0.0
+
     # Sort SELL trims first, then BUY rotations by dollar size
     trades.sort(key=lambda x: (0 if x["action"] == "SELL" else 1, -x["trade_usd"]))
 
@@ -287,13 +318,14 @@ def build_o1_rebalance_plan(
             "level": after_risk["level"],
             "volatility": after_risk["volatility"],
             "max_drawdown": after_risk["max_drawdown"],
-            "effective_assets": after_risk["concentration"]["effective_assets"],
-            "top_asset": after_risk["concentration"]["top_asset"],
-            "top_weight": after_risk["concentration"]["top_weight"],
+            "effective_assets": round(actual_effective_assets, 2),
+            "top_asset": actual_top_asset,
+            "top_weight": round(actual_top_weight, 4),
             "reasons": after_risk.get("reasons", []),
         },
         "score_reduction": max(0, int(before_risk["score"]) - int(after_risk["score"])),
         "target_weights": after_w,
+        "actual_weights": {k: round(v, 4) for k, v in actual_weights.items()},
         "trades": trades,
         "o1_order_bundle": {
             "baseUrl": "https://api.o1.exchange",
