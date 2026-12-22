@@ -185,7 +185,7 @@ def classify_and_register_ticker(ticker: str) -> Tuple[str, str]:
 
     # Deterministic heuristics
     sector = "General Equities"
-    group = "General Equities"
+    group = f"Unclassified:{t}"  # Use distinct placeholder per ticker
 
     if t.endswith("-USD") or t in {"BTC", "ETH", "WETH", "SOL", "DOGE", "AVAX", "CBBTC", "AERO", "VIRTUAL"}:
         sector = "Crypto"

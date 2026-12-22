@@ -4,8 +4,19 @@ from engine.universe import GROUPS
 
 
 def sector_exposure(w: pd.Series) -> pd.Series:
-    """Weight per broad group (Big Tech, Crypto, ...)."""
-    return w.groupby(w.index.map(lambda t: GROUPS.get(t, "Other"))).sum().sort_values(ascending=False)
+    """Weight per broad group (Big Tech, Crypto, ...).
+    
+    Excludes unclassified tickers (those with placeholder groups like 'Unclassified:TICKER')
+    so they don't artificially inflate sector concentration metrics.
+    """
+    groups = w.index.map(lambda t: GROUPS.get(t, "Other"))
+    # Filter out placeholder groups that start with "Unclassified:"
+    mask = ~groups.str.startswith("Unclassified:", na=False)
+    filtered_w = w[mask]
+    if filtered_w.empty:
+        # Return empty Series if all tickers are unclassified
+        return pd.Series(dtype=float)
+    return filtered_w.groupby(filtered_w.index.map(lambda t: GROUPS.get(t, "Other"))).sum().sort_values(ascending=False)
 
 
 def concentration(w: pd.Series) -> dict:
