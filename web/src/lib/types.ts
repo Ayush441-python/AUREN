@@ -78,7 +78,7 @@ export interface WalletResponse {
 export interface AIReportResponse {
   report: string;
   model: string;
-  unverified_numbers: number[];
+  unverified_numbers: (number | string)[];
   disclaimer: string;
 }
 

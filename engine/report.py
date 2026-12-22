@@ -1,4 +1,5 @@
 import json
+import math
 import re
 
 import requests
@@ -99,20 +100,33 @@ def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
     return text
 
 
-def _numbers(text: str) -> list[float]:
-    return [float(m.replace(",", "")) for m in NUM.findall(text)]
+def _numbers(text: str) -> list[float | str]:
+    numbers = []
+    for token in NUM.findall(text):
+        value = float(token.replace(",", ""))
+        # Preserve an out-of-range token as text so it can be flagged without
+        # overflowing int() or emitting non-standard Infinity in the API JSON.
+        numbers.append(value if math.isfinite(value) else token)
+    return numbers
 
 
-def unverified_numbers(report: str, metrics: dict) -> list[float]:
+def unverified_numbers(report: str, metrics: dict) -> list[float | str]:
     """Numbers in the report that do not appear in the metrics JSON.
     Fractions count as matching their percentage (0.34 matches 34).
-    Small whole numbers (1-10) and 100 are ignored."""
+    Small whole numbers (1-10) and 100 are ignored. Out-of-range report
+    numbers are returned as strings and cannot verify other numbers."""
     allowed = set()
     for v in _numbers(json.dumps(metrics, default=str)):
+        if isinstance(v, str):
+            continue
         allowed.add(v)
-        allowed.add(v * 100)
+        if math.isfinite(v * 100):
+            allowed.add(v * 100)
     bad = []
     for v in _numbers(report):
+        if isinstance(v, str):
+            bad.append(v)
+            continue
         if v == int(v) and (v <= 10 or v == 100):
             continue
         if not any(abs(v - a) <= 0.51 for a in allowed):
