@@ -38,13 +38,25 @@ export function formatDate(dateStr: string | undefined | null): string {
   if (!dateStr) return "—";
   try {
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return "Invalid Date";
+    
+    const dateOnlyMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      const year = parseInt(dateOnlyMatch[1], 10);
+      const month = parseInt(dateOnlyMatch[2], 10);
+      const day = parseInt(dateOnlyMatch[3], 10);
+      if (d.getUTCFullYear() !== year || d.getUTCMonth() + 1 !== month || d.getUTCDate() !== day) {
+        return "Invalid Date";
+      }
+    }
+
     return d.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
     });
   } catch {
-    return dateStr;
+    return "Invalid Date";
   }
 }
 
@@ -52,11 +64,23 @@ export function formatShortDate(dateStr: string | undefined | null): string {
   if (!dateStr) return "—";
   try {
     const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return "Invalid Date";
+    
+    const dateOnlyMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      const year = parseInt(dateOnlyMatch[1], 10);
+      const month = parseInt(dateOnlyMatch[2], 10);
+      const day = parseInt(dateOnlyMatch[3], 10);
+      if (d.getUTCFullYear() !== year || d.getUTCMonth() + 1 !== month || d.getUTCDate() !== day) {
+        return "Invalid Date";
+      }
+    }
+
     return d.toLocaleDateString("en-US", {
       month: "short",
       year: "2-digit",
     });
   } catch {
-    return dateStr;
+    return "Invalid Date";
   }
 }
