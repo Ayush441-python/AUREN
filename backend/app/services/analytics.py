@@ -231,7 +231,11 @@ def compute_portfolio_liquidity(
             "days_to_exit": round(days_t, 2) if finite(days_t) else None,
         })
 
-    max_days = max((r["days_to_exit"] for r in results if r["days_to_exit"] is not None), default=0.0)
+    # FLUIDITY RISK FIX: If any holding is illiquid (days_to_exit is None), the portfolio max_days must be None (infinite)
+        if any(r["days_to_exit"] is None for r in results):
+            max_days = None
+        else:
+            max_days = max((r["days_to_exit"] for r in results), default=0.0)
 
     return json_safe({
         "portfolio_value": portfolio_value,
