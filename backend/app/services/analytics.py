@@ -94,11 +94,29 @@ def _get_wallet_holdings_fn():
     return wallet_mod.wallet_holdings
 
 
+def _restrict_retry_window(prices: pd.DataFrame, period: str) -> pd.DataFrame:
+    """Bound a fallback download by the requested period and its latest quote."""
+    if prices.empty or period == "max":
+        return prices
+
+    latest = prices.dropna(how="all").index.max()
+    if pd.isna(latest):
+        return prices.iloc[:0]
+
+    if period == "ytd":
+        start = latest.normalize().replace(month=1, day=1)
+    elif period.endswith("mo"):
+        start = latest - pd.DateOffset(months=int(period[:-2]))
+    else:
+        start = latest - pd.DateOffset(years=int(period[:-1]))
+    return prices.loc[(prices.index >= start) & (prices.index <= latest)]
+
+
 def load_aligned_prices(tickers: List[str], period: str) -> pd.DataFrame:
     fetcher = _get_load_prices_fn()
     prices = fetcher(tickers, period=period)
     if prices.empty and period != "1y":
-        prices = fetcher(tickers, period="1y")
+        prices = _restrict_retry_window(fetcher(tickers, period="1y"), period)
 
     if prices.empty:
         raise HTTPException(
