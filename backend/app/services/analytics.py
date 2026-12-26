@@ -293,7 +293,9 @@ def generate_report_narrative(metrics: dict, model: str, base_url: str, api_key:
         unverified = unverified_numbers(report_text, metrics)
         return {
             "report": report_text,
-            "model": model,
+            # Groq may fall back to llama after rejecting the requested model.
+            # Report the model that actually generated this narrative.
+            "model": getattr(report_text, "model", model),
             "unverified_numbers": unverified,
             "disclaimer": "Analytics only, not investment advice. Past data does not predict the future.",
         }

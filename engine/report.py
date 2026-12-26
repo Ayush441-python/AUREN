@@ -19,6 +19,16 @@ SYSTEM = (
 NUM = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?")
 
 
+class AIReportText(str):
+    """A report string that also carries the provider's actual model identity."""
+
+    def __new__(cls, text: str, model: str):
+        # Keep compatibility with callers that treat ai_report() as a string.
+        instance = super().__new__(cls, text)
+        instance.model = model
+        return instance
+
+
 def clean_output(text: str) -> str:
     """Remove <think>...</think> blocks that some open models add."""
     return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
@@ -41,7 +51,7 @@ def _sanitize_for_report(metrics: dict) -> dict:
 
 
 def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
-              timeout: int = 120) -> str:
+              timeout: int = 120) -> AIReportText:
     """Call any OpenAI-compatible chat endpoint (Groq, Ollama, OpenRouter, ...)."""
     headers = {"Content-Type": "application/json"}
     if api_key:
@@ -87,16 +97,20 @@ def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
             fb_r = requests.post(base_url.rstrip("/") + "/chat/completions",
                                  json=fallback_payload, headers=headers, timeout=timeout)
             if fb_r.ok:
-                msg = fb_r.json()["choices"][0]["message"]
+                body = fb_r.json()
+                msg = body["choices"][0]["message"]
                 text = clean_output(msg.get("content") or "")
                 if text:
-                    return text
+                    actual_model = body.get("model") or fallback_payload["model"]
+                    return AIReportText(text, actual_model)
         raise RuntimeError(f"LLM HTTP {r.status_code}: {detail or r.reason}")
-    msg = r.json()["choices"][0]["message"]
+    body = r.json()
+    msg = body["choices"][0]["message"]
     text = clean_output(msg.get("content") or "")
     if not text:
         raise RuntimeError("The model returned an empty answer")
-    return text
+    actual_model = body.get("model") or payload["model"]
+    return AIReportText(text, actual_model)
 
 
 def _numbers(text: str) -> list[float]:
