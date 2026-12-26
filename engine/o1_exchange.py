@@ -146,26 +146,6 @@ def compute_optimal_rebalance_weights(current_weights: Dict[str, float]) -> Dict
         if d_tk not in target:
             target[d_tk] = 0.0
 
-    # Cap every single asset at 0.24 (24%) and redistribute excess to underweight/diversifier assets
-    max_cap = 0.24
-    for _ in range(6):
-        excess = 0.0
-        underweight_keys = []
-        for k, w in target.items():
-            if w > max_cap:
-                excess += w - max_cap
-                target[k] = max_cap
-            else:
-                underweight_keys.append(k)
-        if excess <= 1e-6 or not underweight_keys:
-            break
-        # Distribute excess favoring defensive/uncorrelated anchors (USDC, GLD) first
-        defensive = [k for k in underweight_keys if k in {"USDC", "GLD"}]
-        recipients = defensive if defensive else underweight_keys
-        add_each = excess / len(recipients)
-        for k in recipients:
-            target[k] = min(max_cap, target[k] + add_each)
-
     # Guarantee a minimum 15% defensive anchor (USDC) if volatility/concentration was high
     if "USDC" not in target or target.get("USDC", 0.0) < 0.14:
         needed = 0.15 - target.get("USDC", 0.0)
@@ -175,9 +155,59 @@ def compute_optimal_rebalance_weights(current_weights: Dict[str, float]) -> Dict
             for k in other_keys:
                 target[k] = max(0.05, target[k] - needed / len(other_keys))
 
-    # Normalize cleanly to 1.0
-    s = sum(target.values())
-    return {k: round(v / s, 4) for k, v in target.items() if v > 0.005}
+    # Cap the top weight and redistribute proportionally, with no weight ever dropped.
+    #
+    # The documented guarantees are "top weight <= 25%" and "effective assets (1/HHI) >= 4.5".
+    # With 5 holdings those two cannot both hold at a 0.24 cap: four assets at 0.24 force the fifth
+    # down to 0.04, and 1/HHI = 4.31. Two defects came from the old fill loop, which clamped each
+    # recipient at 0.24 and silently discarded the overflow:
+    #   * the weights then summed to < 1.0, so the closing `v / s` renormalisation scaled the capped
+    #     assets straight back up (0.24 -> 0.3333) and filtered the zero-weight diversifiers out, i.e.
+    #     a 100%-NVDA book came back as 33.3/33.3/33.3 with 3.0 effective assets;
+    #   * even without that, filling only USDC/GLD first left a 0.04 stub (4.31 effective assets).
+    # This is the standard capped proportional allocation: freeze every asset above the cap, spread the
+    # remaining budget across the rest in proportion to their requested weights, repeat. The cap is
+    # 0.22 so the worst case (4 assets at the cap, one at the remainder) is 1/HHI = 4.81 >= 4.5, and it
+    # is raised to 1/n if there are fewer than 5 holdings (where 1/n already satisfies both bounds).
+    n_assets = len(target)
+    cap = max(0.22, 1.0 / n_assets) if n_assets else 0.22
+    frozen = {k for k, w in target.items() if w >= cap - 1e-12}
+    weights = {k: (cap if k in frozen else w) for k, w in target.items()}
+    for _ in range(16):
+        free = [k for k in weights if k not in frozen]
+        if not free:
+            break
+        budget = 1.0 - cap * len(frozen)
+        free_sum = sum(max(target[k], 0.0) for k in free)
+        if free_sum <= 1e-12:
+            share = budget / len(free)
+            for k in free:
+                weights[k] = share
+            frozen.update(free)
+            break
+        over = [k for k in free if max(target[k], 0.0) * (budget / free_sum) > cap + 1e-12]
+        if not over:
+            for k in free:
+                weights[k] = max(target[k], 0.0) * (budget / free_sum)
+            break
+        for k in over:
+            weights[k] = cap
+            frozen.add(k)
+    target = weights
+
+    # Normalise to 1.0, drop the zero-weight diversifier placeholders, then round so that the published
+    # weights still sum to exactly 1.0 (rounding each of 8 legs to 4 dp and dropping anything <= 0.005
+    # lost up to 1.5% of the budget, which the old code never gave back).
+    s = sum(v for v in target.values() if v > 0)
+    if s <= 0:
+        return {"NVDA": 0.25, "AAPL": 0.25, "MSFT": 0.20, "ETH-USD": 0.15, "USDC": 0.15}
+    exact = {k: v / s for k, v in target.items() if v / s > 1e-9}
+    rounded = {k: round(v, 4) for k, v in exact.items()}
+    drift = round(1.0 - sum(rounded.values()), 4)
+    if drift:
+        k = max(exact, key=lambda a: exact[a])
+        rounded[k] = round(rounded[k] + drift, 4)
+    return {k: v for k, v in rounded.items() if v > 0}
 
 
 def build_o1_rebalance_plan(
