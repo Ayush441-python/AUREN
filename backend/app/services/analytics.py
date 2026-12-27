@@ -1,6 +1,7 @@
 import re
 import sys
 from typing import Dict, List
+import numpy as np
 import pandas as pd
 from fastapi import HTTPException, status
 
@@ -35,6 +36,13 @@ def normalize_and_validate_weights(weights: Dict[str, float]) -> pd.Series:
             detail="Portfolio weights cannot be empty",
         )
 
+    # Scale before adding aliases too: their unscaled sum can overflow.
+    if not all(np.isfinite(v) and v > 0 for v in weights.values()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Weights must be finite positive numbers",
+        )
+    scale = max(weights.values())
     clean_weights: Dict[str, float] = {}
     for k, v in weights.items():
         key = k.strip().upper()
@@ -44,7 +52,7 @@ def normalize_and_validate_weights(weights: Dict[str, float]) -> pd.Series:
             key = "BTC-USD"
         elif key in {"ETH", "BTC", "SOL", "DOGE", "AVAX", "LINK", "SUI", "AERO", "VIRTUAL"}:
             key = f"{key}-USD"
-        clean_weights[key] = clean_weights.get(key, 0.0) + v
+        clean_weights[key] = clean_weights.get(key, 0.0) + v / scale
 
     unknown = []
     for t in clean_weights:
@@ -64,12 +72,6 @@ def normalize_and_validate_weights(weights: Dict[str, float]) -> pd.Series:
         )
 
     w = pd.Series(clean_weights, dtype=float)
-    if (w <= 0).any() or w.sum() <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Weights must be positive numbers summing to > 0",
-        )
-
     return w / w.sum()
 
 
