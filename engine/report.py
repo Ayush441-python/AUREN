@@ -24,37 +24,73 @@ def clean_output(text: str) -> str:
     return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
 
 
+def _sanitize_for_report(metrics: dict) -> dict:
+    """Strip massive timeseries and chart data before sending to LLM.
+    
+    The raw analysis object contains hundreds of daily points across
+    `price_series`, `drawdown_series`, and `dates` (~35,000+ chars), which
+    causes rate-limit / TPM 413 errors on Groq / LLM providers.
+    The narrative only requires core risk metrics, stress tests, exposures, and reasons.
+    """
+    if not isinstance(metrics, dict):
+        return metrics
+    # Drop timeseries fields
+    chart_keys = {"price_series", "drawdown_series", "dates"}
+    cleaned = {k: v for k, v in metrics.items() if k not in chart_keys}
+    return cleaned
+
+
 def ai_report(metrics: dict, base_url: str, api_key: str, model: str,
               timeout: int = 120) -> str:
     """Call any OpenAI-compatible chat endpoint (Groq, Ollama, OpenRouter, ...)."""
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    user = SYSTEM + "\n\nPortfolio metrics JSON:\n" + json.dumps(metrics, default=str)
-    reasoning = "gpt-oss" in (model or "") or "groq.com" in (base_url or "")
-    payload = {
-        "model": model,
-        "messages": [{"role": "user", "content": user}],
+    
+    clean_metrics = _sanitize_for_report(metrics)
+    is_groq = "groq.com" in (base_url or "")
+    is_gpt_oss = "gpt-oss" in (model or "")
+
+    # For standard chat completions
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": f"Portfolio metrics JSON:\n{json.dumps(clean_metrics, default=str)}"},
+    ]
+
+    payload: dict = {
+        "model": model or ("llama-3.3-70b-versatile" if is_groq else "gpt-4o-mini"),
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": 2048,
     }
-    if reasoning:
-        # gpt-oss spends tokens on thinking; max_tokens can leave content empty
+
+    if is_gpt_oss:
+        # gpt-oss uses max_completion_tokens and reasoning_format or reasoning_effort
+        payload.pop("max_tokens", None)
         payload["max_completion_tokens"] = 4096
-        payload["include_reasoning"] = False
-        payload["temperature"] = 0.6
-    else:
-        payload["temperature"] = 0.2
-        payload["max_tokens"] = 1500
-        payload["messages"] = [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": json.dumps(metrics, default=str)},
-        ]
-    effort = setting("LLM_REASONING_EFFORT")
-    if effort:
+        payload["reasoning_format"] = "hidden"
+        effort = setting("LLM_REASONING_EFFORT") or "low"
         payload["reasoning_effort"] = effort
+
     r = requests.post(base_url.rstrip("/") + "/chat/completions",
                       json=payload, headers=headers, timeout=timeout)
     if not r.ok:
         detail = r.text.strip()[:400]
+        # If the specific model or parameter failed on Groq, fallback cleanly to llama-3.3-70b-versatile
+        if is_groq and payload.get("model") != "llama-3.3-70b-versatile":
+            fallback_payload = {
+                "model": "llama-3.3-70b-versatile",
+                "messages": messages,
+                "temperature": 0.3,
+                "max_tokens": 2048,
+            }
+            fb_r = requests.post(base_url.rstrip("/") + "/chat/completions",
+                                 json=fallback_payload, headers=headers, timeout=timeout)
+            if fb_r.ok:
+                msg = fb_r.json()["choices"][0]["message"]
+                text = clean_output(msg.get("content") or "")
+                if text:
+                    return text
         raise RuntimeError(f"LLM HTTP {r.status_code}: {detail or r.reason}")
     msg = r.json()["choices"][0]["message"]
     text = clean_output(msg.get("content") or "")
