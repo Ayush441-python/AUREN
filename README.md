@@ -153,6 +153,14 @@ pytest
 
 \
 
+## API Integration Script
 
+- `auren_risk_alert.py`: A script that consumes the live AUREN production API and sends a Discord alert only when the risk score or level changes significantly.
 
+### Usage
 
+```bash
+python3 auren_risk_alert.py            # live API
+python3 auren_risk_alert.py --mock     # offline demo
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/... python3 auren_risk_alert.py
+```
