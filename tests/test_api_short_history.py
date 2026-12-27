@@ -1,38 +1,43 @@
-"""AUREN API must reject insufficient or non-finite return histories gracefully."""
+"""Test risk against the current 30-day alignment rule, without a feed."""
 import pandas as pd
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-import api
+
+from backend.app.api.endpoints.analytics import router
+from backend.app.services import analytics
 
 
-def _prices(values):
-    return pd.DataFrame(
-        {"NVDA": values},
-        index=pd.date_range("2026-11-11", periods=len(values), freq="D"),
+def risk(monkeypatch, values):
+    prices = pd.DataFrame(
+        {"NVDA": values}, index=pd.date_range("2026-03-01", periods=len(values))
     )
+    monkeypatch.setattr(analytics, "_get_load_prices_fn", lambda: lambda *a, **k: prices)
+    app = FastAPI()
+    app.include_router(router)
+    return TestClient(app).post("/risk", json={"weights": {"NVDA": 1}})
 
 
-def test_two_prices_return_validation_instead_of_json_serialization_crash(monkeypatch):
-    monkeypatch.setattr(api, "load_prices", lambda tickers: _prices([100.0, 110.0]))
-    response = TestClient(api.app).post("/risk", json={"weights": {"NVDA": 1}})
-    assert response.status_code == 422
-    assert "two finite daily portfolio returns" in response.json()["detail"]
+def test_too_short_still_uses_the_overlap_rule(monkeypatch):
+    result = risk(monkeypatch, [100.0, 110.0])
+    assert result.status_code == 422
+    assert "overlapping" in result.json()["detail"]
 
 
-def test_single_price_returns_validation_instead_of_json_serialization_crash(monkeypatch):
-    monkeypatch.setattr(api, "load_prices", lambda tickers: _prices([100.0]))
-    response = TestClient(api.app).post("/risk", json={"weights": {"NVDA": 1}})
-    assert response.status_code == 422
+@pytest.mark.parametrize("bad", [0.0, float("inf")])
+def test_bad_price_inside_a_full_history_is_rejected(monkeypatch, bad):
+    result = risk(monkeypatch, [101.0] * 15 + [bad] + [104.0] * 15)
+    assert result.status_code == 422
+    assert "non-zero" in result.json()["detail"]
 
 
-def test_nonfinite_return_from_zero_price_is_rejected(monkeypatch):
-    monkeypatch.setattr(api, "load_prices", lambda tickers: _prices([100.0, 0.0, 50.0]))
-    response = TestClient(api.app).post("/risk", json={"weights": {"NVDA": 1}})
-    assert response.status_code == 422
+def test_overflowing_return_is_not_zero_risk(monkeypatch):
+    result = risk(monkeypatch, [1e-250, 1e250] + [101.0] * 28)
+    assert result.status_code == 422
+    assert "finite daily portfolio returns" in result.json()["detail"]
 
 
-def test_three_finite_prices_still_return_valid_risk_json(monkeypatch):
-    monkeypatch.setattr(api, "load_prices", lambda tickers: _prices([100.0, 110.0, 121.0]))
-    response = TestClient(api.app).post("/risk", json={"weights": {"NVDA": 1}})
-    assert response.status_code == 200
-    assert isinstance(response.json()["volatility"], (float, int))
-    assert response.json()["max_drawdown"] <= 0.0
+def test_valid_thirty_day_history(monkeypatch):
+    result = risk(monkeypatch, list(range(100, 130)))
+    assert result.status_code == 200
+    assert result.json()["volatility"] > 0
