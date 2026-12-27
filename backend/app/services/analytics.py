@@ -1,6 +1,7 @@
 import re
 import sys
 from typing import Dict, List
+import numpy as np
 import pandas as pd
 from fastapi import HTTPException, status
 
@@ -132,7 +133,20 @@ def compute_portfolio_risk(weights: Dict[str, float], period: str = "2y") -> dic
 
     prices = load_aligned_prices(tickers, period)
 
+    # A full row count alone cannot guarantee valid daily returns.
+    values = prices.to_numpy(dtype=float)
+    if not np.isfinite(values).all() or (values == 0).any():
+        raise HTTPException(
+            status_code=422,
+            detail="Risk requires finite, non-zero historical prices",
+        )
+
     pr = portfolio_returns(prices, w)
+    if len(pr) < 2 or not np.isfinite(pr.to_numpy(dtype=float)).all():
+        raise HTTPException(
+            status_code=422,
+            detail="At least two finite daily portfolio returns are required to calculate risk metrics",
+        )
     conc = concentration(w)
     vol = finite(volatility(pr))
     mdd = finite(max_drawdown(pr))
