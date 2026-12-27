@@ -60,3 +60,39 @@ export function formatShortDate(dateStr: string | undefined | null): string {
     return dateStr;
   }
 }
+
+export function formatAllocationShare(weight: number): string {
+  if (!Number.isFinite(weight) || weight <= 0) return "0%";
+  if (weight < 0.005) return "<1%";
+  return `${Math.round(weight * 100)}%`;
+}
+
+export function buildPassportAllocations(
+  normalizedWeights: Record<string, number> | undefined | null,
+  maxSegments = 6
+): [string, number][] {
+  if (!normalizedWeights || maxSegments < 1) return [];
+
+  const positive = Object.entries(normalizedWeights).filter(
+    ([, weight]) => typeof weight === "number" && Number.isFinite(weight) && weight > 0
+  );
+  if (positive.length === 0) return [];
+
+  const total = positive.reduce((sum, [, weight]) => sum + weight, 0);
+  const scaled: [string, number][] =
+    Math.abs(total - 1) > 1e-6
+      ? positive.map(([ticker, weight]) => [ticker, weight / total])
+      : positive;
+
+  const sorted = [...scaled].sort((a, b) => b[1] - a[1]);
+  if (sorted.length <= maxSegments) return sorted;
+
+  if (maxSegments === 1) {
+    return [["Other holdings", 1]];
+  }
+
+  const namedCount = maxSegments - 1;
+  const named = sorted.slice(0, namedCount);
+  const remaining = sorted.slice(namedCount).reduce((sum, [, weight]) => sum + weight, 0);
+  return [...named, ["Other holdings", remaining]];
+  }
