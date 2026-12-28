@@ -1020,7 +1020,7 @@
                 <div class="panel-title">Grounded AI Risk Analyst Brief</div>
                 <div class="panel-subtitle">Strictly grounded on deterministic JSON metrics without hallucinated numbers</div>
               </div>
-              <button class="btn btn-gold" onclick="generateAiBrief()">Generate Grounded Brief</button>
+              <button id="generateBriefButton" class="btn btn-gold" onclick="generateAiBrief()" disabled>Generate Grounded Brief</button>
             </div>
             <div class="panel-body" id="aiReportContainer" style="line-height:1.7;font-size:0.88rem;color:var(--primary);"></div>
           </div>
@@ -1354,6 +1354,8 @@
       { symbol: "MSTRc", ticker: "MSTR", name: "Strategy Inc", address: "0xb2000000000000000000004884b426556b92883d", decimals: 8, isin: "US5949724083" }
     ];
 
+    let briefRevision = 0;
+    let analysisRevision = 0;
     let state = {
       portfolioName: "Base Tokenized Stocks & RWA Demo",
       weights: PRESET_PORTFOLIOS["Base Tokenized Stocks & RWA Demo"],
@@ -1404,8 +1406,15 @@
     }
 
     async function analyzePortfolio(weights, name) {
+      const revision = ++analysisRevision;
+      ++briefRevision;
+      state.riskData = null;
       state.weights = weights;
       state.portfolioName = name;
+      const button = document.getElementById("generateBriefButton");
+      const brief = document.getElementById("aiReportContainer");
+      button.disabled = true;
+      brief.textContent = "Waiting for the selected portfolio’s analysis…";
       document.getElementById("activePortfolioTitle").textContent = name;
       document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
       try {
@@ -1414,11 +1423,17 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ weights, period: "2y" })
         });
+        if (!res.ok) throw new Error(`Analysis request failed (${res.status})`);
         const data = await res.json();
+        if (revision !== analysisRevision) return;
         state.riskData = data;
         document.getElementById("engineStatusText").textContent = "Live Engine · Base Mainnet";
         renderAllViews(data);
-      } catch (e) {
+        button.disabled = false;
+      } catch {
+        if (revision !== analysisRevision) return;
+        state.riskData = null;
+        brief.textContent = "The selected portfolio’s analysis is unavailable.";
         document.getElementById("engineStatusText").textContent = "Engine Notice";
       }
     }
@@ -1665,6 +1680,7 @@
     }
 
     function renderDeterministicBrief() {
+      ++briefRevision;
       const d = state.riskData;
       if (!d) return;
       document.getElementById("aiReportContainer").innerHTML = `
@@ -1679,6 +1695,8 @@
     }
 
     async function generateAiBrief() {
+      if (!state.riskData) return;
+      const revision = ++briefRevision;
       const box = document.getElementById("aiReportContainer");
       box.innerHTML = `<div class="mono" style="color:var(--gold);">Querying grounded AI Risk Analyst...</div>`;
       try {
@@ -1687,14 +1705,12 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ metrics: state.riskData })
         });
-        if (!res.ok) {
-          renderDeterministicBrief();
-          return;
-        }
+        if (!res.ok) throw new Error(`Report request failed (${res.status})`);
         const data = await res.json();
+        if (revision !== briefRevision) return;
         box.innerHTML = `<div style="white-space:pre-wrap;padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--elevated);">${data.report}</div>`;
       } catch {
-        renderDeterministicBrief();
+        if (revision === briefRevision) renderDeterministicBrief();
       }
     }
 
