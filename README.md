@@ -153,6 +153,36 @@ pytest
 
 \
 
+## API Integration Example
 
+To integrate with the AUREN Risk API, you can use the following Python code snippet:
 
+```python
+import json
+import urllib.request
 
+def call_auren_risk_api(weights, period):
+    url = "https://auren-api-8yrq.onrender.com/risk"
+    payload = json.dumps({
+        "weights": weights,
+        "period": period
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json", "User-Agent": "AurenSentinel/1.0"}
+    )
+
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        return data
+
+# Example usage
+weights = {"NVDA": 40.0, "MSFT": 30.0, "GOOGL": 15.0, "AMZN": 15.0}
+period = "2y"
+response = call_auren_risk_api(weights, period)
+print(response)
+```
+
+This code defines a function `call_auren_risk_api` that takes asset weights and a period as input, sends a request to the AUREN Risk API, and returns the response. You can modify the `weights` and `period` variables to test different scenarios.
