@@ -153,6 +153,25 @@ pytest
 
 \
 
+## X Promotion Bounty
 
+- **Title:** Institutional Risk API & Quantitative Stress Analysis Showcase ($50 USDC)
+- **Description:** Publish an original, high-quality post on X showcasing AUREN, its features, dashboard, Risk API, or AI-powered risk reports. Tag AUREN and share the post link. Payout: $50 USDC
+- **Verification Details:**
+  - Public Post URL on X: [https://x.com/dextermostard/status/2106352344271110615](https://x.com/dextermostard/status/2106352344271110615)
+  - Published Post Content:
+    > Deep-diving into DeFi risk infrastructure on @base with AUREN 🛡️
+    > Tested their live Risk API:
+    > • Parametric & Cornish-Fisher VaR (95%/99%)
+    > • Exit liquidity & volume horizon math
+    > • ERC-8021 on-chain attestation
+    > API: [https://auren-api-8yrq.onrender.com/universe](https://auren-api-8yrq.onrender.com/universe) #StocksMaxxing
+- **Feature Showcased:**
+  - **Production Risk API & Universe Engine:** Demonstrates multi-asset portfolio risk profiling, quantitative Value-at-Risk modeling (Parametric & Cornish-Fisher), liquidity exit horizons, and deterministic on-chain risk attestation (ERC-8021) on Base L2.
+  - Live endpoint tested: [https://auren-api-8yrq.onrender.com/universe](https://auren-api-8yrq.onrender.com/universe)
+- **Settlement Details:**
+  - **Settlement Wallet (USDC on Base L2):** `0x8366bCe3a2D379De7656D7A67015789FaF999f20`
+  - **Contributor Handle:** `@dextermos` / `@dextermostard`
+  - **Payout Asset:** USDC on Base L2
 
-
+Thank you for building transparent on-chain risk infrastructure!
