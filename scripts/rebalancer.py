@@ -125,7 +125,8 @@ def main():
             "weights": w
         })
         
-    results.sort(key=lambda x: (x["score"], x["volatility"]))
+    # Sort by risk score ascending (Lower is better/lower risk)
+    results.sort(key=lambda x: x.get("score", float('inf')))
     
     print("\n" + "=" * 65)
     print(f"{'VARIANT':<10} | {'SCORE':<8} | {'VOLATILITY':<12} | {'MAX DRAWDOWN':<12} | {'WEIGHTS'}")
