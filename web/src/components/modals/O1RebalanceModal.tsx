@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import type { RiskAnalysis } from "@/lib/types";
 import { formatPercent } from "@/lib/format";
+import {
+  DEFAULT_PORTFOLIO_VALUE,
+  normalizePortfolioInput,
+  toRequestPortfolioValue,
+} from "@/lib/portfolioSizing";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { RiskBadge } from "@/components/ui/RiskBadge";
@@ -73,14 +78,22 @@ export function O1RebalanceModal({
   portfolioName,
   onApplyPortfolio,
 }: O1RebalanceModalProps) {
-  const [portfolioValue, setPortfolioValue] = useState(100000);
+  const [portfolioInput, setPortfolioInput] = useState(String(DEFAULT_PORTFOLIO_VALUE));
   const [plan, setPlan] = useState<O1RebalanceResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // The $100 floor applies to the quote request, not to every keystroke, so the
+  // field can hold intermediate edits like "5" or "50" while typing (issue #553).
+  const requestPortfolioValue = toRequestPortfolioValue(portfolioInput);
+
   useEffect(() => {
     if (!isOpen) return;
+    if (requestPortfolioValue === null) return;
+
     let active = true;
-    setLoading(true);
+    // Debounce so a typed sequence ("5", "50", "500") produces one quote, not three.
+    const timer = setTimeout(() => {
+      setLoading(true);
 
     const apiBase =
       typeof window !== "undefined" &&
@@ -93,7 +106,7 @@ export function O1RebalanceModal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         weights: data.normalized_weights,
-        portfolio_value: portfolioValue,
+        portfolio_value: requestPortfolioValue,
         period: "2y",
         builder_code:
           (typeof window !== "undefined" && localStorage.getItem("auren_builder_code")) ||
@@ -108,11 +121,13 @@ export function O1RebalanceModal({
       .finally(() => {
         if (active) setLoading(false);
       });
+    }, 300);
 
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, [isOpen, data.normalized_weights, portfolioValue]);
+  }, [isOpen, data.normalized_weights, requestPortfolioValue]);
 
   const handleApply = () => {
     if (!plan || !onApplyPortfolio) return;
@@ -189,9 +204,15 @@ export function O1RebalanceModal({
                 </p>
               </div>
               <input
-                type="number"
-                value={portfolioValue}
-                onChange={(e) => setPortfolioValue(Math.max(100, Number(e.target.value) || 100000))}
+                type="text"
+                inputMode="numeric"
+                aria-label="Portfolio Sizing (USD)"
+                value={portfolioInput}
+                onChange={(e) => setPortfolioInput(e.target.value)}
+                onBlur={() => setPortfolioInput(normalizePortfolioInput(portfolioInput))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setPortfolioInput(normalizePortfolioInput(portfolioInput));
+                }}
                 className="w-40 rounded border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-primary focus:border-gold focus:outline-none"
               />
             </div>
