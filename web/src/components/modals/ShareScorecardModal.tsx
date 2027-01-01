@@ -173,6 +173,13 @@ export function ShareScorecardModal({
     return (((last - first) / first) * 100).toFixed(1);
   }, [portfolioSeries]);
 
+  const periodLabel = useMemo(() => {
+    const ds = data.dates || [];
+    if (ds.length === 0) return "cumulative";
+    if (ds.length === 1) return ds[0];
+    return `${ds[0]} – ${ds[ds.length - 1]}`;
+  }, [data.dates]);
+
   const shareText = useMemo(() => {
     const tagLine = customHandle.trim()
       ? `Audited for ${customHandle.trim()} · ${archetype.serial}`
@@ -195,7 +202,7 @@ export function ShareScorecardModal({
       return [
         `⚡ My Base RWA & Crypto portfolio just earned the "${archetype.title}" badge on AUREN with a ${data.score}/100 Risk Score.`,
         "",
-        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · 2Y Return: ${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`,
+        `Top Conviction: ${topAsset} (${topWeight}) · 1/HHI Diversification: ${effectiveAssets}x · Cumulative Return (${periodLabel}): ${Number(totalReturnPct) >= 0 ? "+" : ""}${totalReturnPct}%`,
         "",
         `Can your portfolio beat my risk-adjusted profile on @base? #StocksMaxxing`,
       ].join("\n");
@@ -224,6 +231,7 @@ export function ShareScorecardModal({
     volatility,
     maxDrawdown,
     totalReturnPct,
+    periodLabel,
     sortedWeights,
   ]);
 
@@ -353,7 +361,7 @@ export function ShareScorecardModal({
     ctx.fillStyle = "#9299A3";
     ctx.font = "bold 12px monospace";
     ctx.fillText(
-      `2Y INDEXED PERFORMANCE CURVE (${data.dates.length} SESSIONS)`,
+      `INDEXED PERFORMANCE CURVE (${periodLabel}, ${data.dates.length} SESSIONS)`,
       80,
       254
     );
@@ -665,7 +673,7 @@ export function ShareScorecardModal({
                 }}
               >
                 {data.level} Risk · {Number(totalReturnPct) >= 0 ? "+" : ""}
-                {totalReturnPct}% 2Y
+                {totalReturnPct}% ({periodLabel})
               </span>
             </div>
           </div>
