@@ -19,6 +19,15 @@ TTL_SECONDS = 3600
 _memo: dict = {}
 _lock = threading.Lock()
 
+# A bare "USDC" / "USDT" / "DAI" is also a live Yahoo symbol in another asset
+# class: "USDC" resolves to the OTC equity USDATA Corp (instrumentType EQUITY,
+# price 1.0e-4 .. 1.2e-3 USD), so a download for a stablecoin leg returns a
+# penny stock's returns rather than a $1 peg. These legs are always served as
+# the flat reference price instead of the downloaded series.
+STABLECOINS = frozenset({"USDC", "USDT", "DAI"})
+STABLE_PRICE = 1.0
+STABLE_VOLUME = 5_000_000_000.0
+
 
 def _download(field: str, tickers: list[str], period: str) -> pd.DataFrame | None:
     if yf is None:
@@ -115,6 +124,14 @@ def _load(field: str, tickers: list[str], period: str,
     if df is None:
         df = _cached(cache_path, tickers)
     else:
+        # Never let a same-named equity price a cash leg. USDC on Yahoo is
+        # USDATA Corp; its 0.0001 -> 0.0012 jump annualises a 100% USDC
+        # portfolio to 781.7% volatility and a 70/High risk score.
+        stable = [t for t in tickers if t in STABLECOINS]
+        if stable:
+            flat = STABLE_VOLUME if field == "Volume" else STABLE_PRICE
+            for t in stable:
+                df[t] = flat
         # Yahoo skipped some tickers: backfill them from the bundled CSV cache.
         missing = [t for t in tickers if t not in df.columns]
         if missing:
