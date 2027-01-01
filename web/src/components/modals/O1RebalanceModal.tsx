@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ExternalLink,
   Loader2,
-  RefreshCw,
   ShieldCheck,
   TrendingDown,
 } from "lucide-react";
@@ -73,14 +72,24 @@ export function O1RebalanceModal({
   portfolioName,
   onApplyPortfolio,
 }: O1RebalanceModalProps) {
-  const [portfolioValue, setPortfolioValue] = useState(100000);
-  const [plan, setPlan] = useState<O1RebalanceResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [sizingInput, setSizingInput] = useState("100000");
+  const portfolioValue = Number(sizingInput);
+  const validSizing = Number.isFinite(portfolioValue) && portfolioValue >= 100;
+  const weights = data.normalized_weights;
+  const [quote, setQuote] = useState<{
+    weights: typeof weights;
+    value: number;
+    plan: O1RebalanceResponse | null;
+  } | null>(null);
+  const currentQuote = quote?.weights === weights && quote.value === portfolioValue ? quote : null;
+  const plan = currentQuote?.plan;
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !validSizing) return;
     let active = true;
-    setLoading(true);
+    function finish(plan: O1RebalanceResponse | null) {
+      if (active) setQuote({ weights, value: portfolioValue, plan });
+    }
 
     const apiBase =
       typeof window !== "undefined" &&
@@ -92,7 +101,7 @@ export function O1RebalanceModal({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        weights: data.normalized_weights,
+        weights,
         portfolio_value: portfolioValue,
         period: "2y",
         builder_code:
@@ -100,19 +109,14 @@ export function O1RebalanceModal({
           "bc_auren",
       }),
     })
-      .then((r) => r.json())
-      .then((res: O1RebalanceResponse) => {
-        if (active && res && res.after) setPlan(res);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res: O1RebalanceResponse | null) => finish(res?.after ? res : null))
+      .catch(() => finish(null));
 
     return () => {
       active = false;
     };
-  }, [isOpen, data.normalized_weights, portfolioValue]);
+  }, [isOpen, weights, portfolioValue, validSizing]);
 
   const handleApply = () => {
     if (!plan || !onApplyPortfolio) return;
@@ -129,8 +133,32 @@ export function O1RebalanceModal({
       size="lg"
     >
       <div className="space-y-5">
+        <div className="flex flex-col justify-between gap-3 rounded-lg border border-line bg-secondary/70 p-3.5 sm:flex-row sm:items-center">
+          <div>
+            <label htmlFor="o1-portfolio-value" className="font-mono text-[0.62rem] uppercase tracking-wider text-gold">
+              Portfolio Sizing ($ USD)
+            </label>
+            <p className="text-xs text-muted">
+              Calculates exact dollar swap amounts for o1 Terminal on Base Mainnet
+            </p>
+          </div>
+          <input
+            id="o1-portfolio-value"
+            type="number"
+            min="100"
+            step="any"
+            value={sizingInput}
+            aria-invalid={!validSizing}
+            aria-describedby={!validSizing ? "o1-sizing-error" : undefined}
+            onChange={(e) => setSizingInput(e.target.value)}
+            className="w-40 rounded border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-primary focus:border-gold focus:outline-none"
+          />
+        </div>
+
         {/* Before vs After Summary */}
-        {loading && !plan ? (
+        {!validSizing ? (
+          <p id="o1-sizing-error" className="text-xs text-muted">Enter a portfolio value of at least $100.</p>
+        ) : !currentQuote ? (
           <div className="flex items-center justify-center gap-2 py-8 font-mono text-xs text-gold">
             <Loader2 className="h-4 w-4 animate-spin" />
             Computing deterministic o1 Exchange rebalance vector...
@@ -176,24 +204,6 @@ export function O1RebalanceModal({
                   {formatPercent(plan.after.volatility, 1)}
                 </p>
               </div>
-            </div>
-
-            {/* Portfolio Value Sizing Input */}
-            <div className="flex flex-col justify-between gap-3 rounded-lg border border-line bg-secondary/70 p-3.5 sm:flex-row sm:items-center">
-              <div>
-                <span className="font-mono text-[0.62rem] uppercase tracking-wider text-gold">
-                  Portfolio Sizing ($ USD)
-                </span>
-                <p className="text-xs text-muted">
-                  Calculates exact dollar swap amounts for o1 Terminal on Base Mainnet
-                </p>
-              </div>
-              <input
-                type="number"
-                value={portfolioValue}
-                onChange={(e) => setPortfolioValue(Math.max(100, Number(e.target.value) || 100000))}
-                className="w-40 rounded border border-line bg-obsidian px-3 py-1.5 font-mono text-xs text-primary focus:border-gold focus:outline-none"
-              />
             </div>
 
             {/* Rebalance Trade Legs */}
