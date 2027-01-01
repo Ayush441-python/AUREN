@@ -223,6 +223,26 @@ def test_o1_exchange_alpha_tokens_and_deterministic_rebalance():
     bad_res = client.get("/o1/alpha-tokens?networkId=0")
     assert bad_res.status_code == 400
 
+
+def test_o1_alpha_tokens_only_rank_feed_entries():
+    """Only tokens returned by the o1 feed carry an alpha_rank; catalog-only
+    entries are still returned but with alpha_rank=None (issue #596)."""
+    from unittest.mock import Mock, patch
+    usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    upstream = Mock(status_code=200)
+    upstream.json.return_value = [usdc]
+    with patch("engine.o1_exchange.requests.get", return_value=upstream):
+        response = client.get("/o1/alpha-tokens?networkId=8453")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["source"] == "live_o1_api"
+    by_addr = {t["contract_address"]: t for t in result["tokens"]}
+    assert by_addr[usdc]["alpha_rank"] == 1
+    # Catalog entries not in the feed must not get a fabricated rank.
+    unranked = [t for t in result["tokens"] if t["contract_address"] != usdc]
+    assert len(unranked) >= 10
+    assert all(t["alpha_rank"] is None for t in unranked)
+
     # 2. Test POST /rebalance on a concentrated portfolio
     reb_res = client.post(
         "/rebalance",

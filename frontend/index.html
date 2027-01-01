@@ -1802,7 +1802,7 @@
         let html = `<table class="corr-table"><thead><tr><th>Rank</th><th>Symbol</th><th>Contract (Base 8453)</th><th>Type</th><th>Action</th></tr></thead><tbody>`;
         (data.tokens || []).slice(0, 12).forEach(tk => {
           html += `<tr style="background:var(--elevated);">
-            <td style="color:var(--gold);font-weight:700;">#${tk.alpha_rank}</td>
+            <td style="color:var(--gold);font-weight:700;">${tk.alpha_rank ? `#${tk.alpha_rank}` : "Verified"}</td>
             <td style="font-weight:700;color:var(--primary);">${tk.symbol}</td>
             <td class="mono" style="font-size:0.68rem;color:var(--muted);">${tk.contract_address.slice(0, 10)}...${tk.contract_address.slice(-6)}</td>
             <td style="color:${tk.is_b20_stock ? 'var(--gold)' : 'var(--positive)'};">${tk.is_b20_stock ? 'B20 Stock (8 dec)' : 'Base DeFi'}</td>

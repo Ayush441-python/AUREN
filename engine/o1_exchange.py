@@ -89,6 +89,10 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
             seen.add(addr)
             ranked_addresses.append(addr)
 
+    # Number of addresses that actually came from the o1 feed (ranked).
+    # Catalog-only entries are appended below and must NOT receive an o1 rank.
+    num_ranked = len(ranked_addresses)
+
     # Also ensure our verified B20 & Base ecosystem contracts are represented in the enriched view
     for addr in catalog:
         if addr not in seen:
@@ -98,9 +102,12 @@ def fetch_o1_alpha_tokens(network_id: int = BASE_NETWORK_ID, timeout: int = 4) -
     enriched: List[Dict[str, Any]] = []
     for idx, addr in enumerate(ranked_addresses[:100], start=1):
         meta = catalog.get(addr)
+        # Only addresses returned by the o1 feed carry an o1 rank; catalog-only
+        # entries appear in the enriched view with an empty (null) rank.
+        alpha_rank = idx if idx <= num_ranked else None
         enriched.append(
             {
-                "alpha_rank": idx,
+                "alpha_rank": alpha_rank,
                 "contract_address": addr,
                 "symbol": meta["symbol"] if meta else f"TOKEN_{addr[:6]}",
                 "ticker": meta["ticker"] if meta else None,

@@ -42,20 +42,40 @@ export function HistoricalCharts({ analysis }: HistoricalChartsProps) {
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!dates?.length || !price_series?.Portfolio?.length) return [];
     const step = Math.max(1, Math.floor(dates.length / 100));
-    const points: ChartPoint[] = [];
-    for (let index = 0; index < dates.length; index += step) {
-      const point: ChartPoint = {
-        date: dates[index],
-        Portfolio: price_series.Portfolio[index] ?? null,
-        Drawdown: drawdown_series?.[index] != null ? drawdown_series[index] * 100 : null,
-      };
-      Object.keys(price_series).forEach((ticker) => {
-        if (ticker !== "Portfolio") {
-          point[ticker] = price_series[ticker]?.[index] ?? null;
+    // Downsample for readability, but never drop an endpoint or a local extremum
+    // of the drawdown series (e.g. the deepest trough or the final close), so
+    // significant observations are not skipped by the stepping.
+    const keep = new Set<number>();
+    for (let index = 0; index < dates.length; index += step) keep.add(index);
+    keep.add(0);
+    keep.add(dates.length - 1);
+    if (drawdown_series?.length) {
+      for (let index = 1; index < dates.length - 1; index++) {
+        const prev = drawdown_series[index - 1];
+        const curr = drawdown_series[index];
+        const next = drawdown_series[index + 1];
+        if (prev == null || curr == null || next == null) continue;
+        if ((curr <= prev && curr <= next) || (curr >= prev && curr >= next)) {
+          keep.add(index);
         }
-      });
-      points.push(point);
+      }
     }
+    const points: ChartPoint[] = [];
+    Array.from(keep)
+      .sort((a, b) => a - b)
+      .forEach((index) => {
+        const point: ChartPoint = {
+          date: dates[index],
+          Portfolio: price_series.Portfolio[index] ?? null,
+          Drawdown: drawdown_series?.[index] != null ? drawdown_series[index] * 100 : null,
+        };
+        Object.keys(price_series).forEach((ticker) => {
+          if (ticker !== "Portfolio") {
+            point[ticker] = price_series[ticker]?.[index] ?? null;
+          }
+        });
+        points.push(point);
+      });
     return points;
   }, [dates, price_series, drawdown_series]);
 
