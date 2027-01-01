@@ -1336,7 +1336,7 @@
     const PRESET_PORTFOLIOS = {
       "Base Tokenized Stocks & RWA Demo": { "NVDA": 30, "AAPL": 20, "COIN": 15, "ETH-USD": 15, "BTC-USD": 10, "USDC": 10 },
       "Balanced Tech & Crypto": { "NVDA": 40, "MSFT": 30, "GOOGL": 20, "ETH-USD": 10 },
-      "Magnificent 7 Tech Heavy": { "NVDA": 25, "MSFT": 20, "AAPL": 20, "AMZN": 15, "GOOGL": 10, "META": 10 },
+      "Magnificent 7 Tech Heavy": { "NVDA": 20, "MSFT": 15, "AAPL": 15, "AMZN": 15, "GOOGL": 10, "META": 10, "TSLA": 15 },
       "Diversified All-Weather": { "MSFT": 20, "JPM": 20, "COST": 20, "GLD": 20, "BTC-USD": 10, "ETH-USD": 10 },
       "High Conviction Semiconductor": { "NVDA": 50, "TSM": 25, "ASML": 15, "AMD": 10 }
     };
@@ -1678,8 +1678,10 @@
       `;
     }
 
+    let aiBriefSeq = 0;
     async function generateAiBrief() {
       const box = document.getElementById("aiReportContainer");
+      const seq = ++aiBriefSeq;
       box.innerHTML = `<div class="mono" style="color:var(--gold);">Querying grounded AI Risk Analyst...</div>`;
       try {
         const res = await fetch("/report", {
@@ -1687,13 +1689,16 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ metrics: state.riskData })
         });
+        if (seq !== aiBriefSeq) return;
         if (!res.ok) {
           renderDeterministicBrief();
           return;
         }
         const data = await res.json();
+        if (seq !== aiBriefSeq) return;
         box.innerHTML = `<div style="white-space:pre-wrap;padding:16px;border-radius:10px;border:1px solid var(--line);background:var(--elevated);">${data.report}</div>`;
       } catch {
+        if (seq !== aiBriefSeq) return;
         renderDeterministicBrief();
       }
     }
@@ -1952,8 +1957,18 @@
         title = "HIGH-BETA MOMENTUM WHALE";
         subtitle = "Aggressive concentration & high-volatility conviction profile";
       }
-      const seed = Math.abs(Math.round(d.score * 137 + d.volatility * 10000 + eff * 313)).toString(16).toUpperCase().padStart(4, "0");
-      return { title, subtitle, serial: `#AUR-8453-${seed}` };
+      // Include normalized ticker/weight pairs (stable sorted order) so that
+      // distinct allocations cannot share the same Passport ID, while the same
+      // allocation entered in a different ticker order still yields one ID.
+      const _nw = (d.normalized_weights && typeof d.normalized_weights === "object") ? d.normalized_weights : {};
+      const _holdingsKey = Object.keys(_nw).sort().map(t => `${t}:${Number(_nw[t])}`).join("|");
+      let _holdHash = 0;
+      for (let _i = 0; _i < _holdingsKey.length; _i++) {
+        _holdHash = ((_holdHash << 5) - _holdHash + _holdingsKey.charCodeAt(_i)) | 0;
+      }
+      const seed = (Math.abs(Math.round(d.score * 137 + d.volatility * 10000 + eff * 313)) + Math.abs(_holdHash)) % 0x10000;
+      const seedHex = seed.toString(16).toUpperCase().padStart(4, "0");
+      return { title, subtitle, serial: `#AUR-8453-${seedHex}` };
     }
 
     function setShareTheme(th) {
@@ -2298,12 +2313,23 @@
     async function applyCustomWeights() {
       const raw = document.getElementById("customWeightsInput").value;
       const weights = {};
+      const invalid = [];
       raw.split(",").forEach(part => {
-        const [tk, val] = part.split(":");
-        if (tk && val && !isNaN(Number(val))) {
-          weights[tk.trim().toUpperCase()] = Number(val);
+        const trimmed = part.trim();
+        if (!trimmed) return;
+        const [tk, val] = trimmed.split(":");
+        const ticker = (tk || "").trim().toUpperCase();
+        const numeric = Number(String(val || "").trim().replace(/%$/, ""));
+        if (!ticker || !val || isNaN(numeric)) {
+          invalid.push(trimmed);
+          return;
         }
+        weights[ticker] = numeric;
       });
+      if (invalid.length > 0) {
+        alert("Invalid entries: " + invalid.join(", ") + "\nPlease correct them before analyzing.");
+        return;
+      }
       if (Object.keys(weights).length > 0) {
         closeModal("builderModal");
         await analyzePortfolio(weights, "Custom Institutional Allocation");
