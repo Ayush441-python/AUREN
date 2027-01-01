@@ -1528,6 +1528,9 @@
       const html = entries.map(([tk, w]) => {
         const pct = Math.round(w * 100);
         const b20 = B20_CONTRACTS.find(c => c.ticker === tk);
+        const sectorLabel = document.createElement("div");
+        sectorLabel.style.cssText = "font-size:0.68rem;color:var(--muted);margin-top:2px;";
+        sectorLabel.textContent = d.asset_sectors?.[tk] || "Sector unavailable";
         return `
           <div class="treemap-cell" style="flex: ${Math.max(1, pct)} 1 ${Math.max(130, pct * 3)}px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1538,7 +1541,7 @@
             </div>
             <div style="margin-top:16px;">
               <div class="mono" style="font-size:1.35rem;font-weight:700;color:var(--highlight);">${(w * 100).toFixed(1)}%</div>
-              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">${(d.asset_sectors && d.asset_sectors[tk]) || 'Multi-Asset'}</div>
+              ${sectorLabel.outerHTML}
             </div>
           </div>
         `;

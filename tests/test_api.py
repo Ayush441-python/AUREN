@@ -88,6 +88,7 @@ def test_risk_mixed_stock_and_crypto_is_json_safe_and_aligned(monkeypatch):
     data = response.json()
     n = len(data["dates"])
     assert n >= 30
+    assert data["asset_sectors"] == {"NVDA": "Semiconductors", "ETH-USD": "Crypto"}
     assert len(data["drawdown_series"]) == n
     for series in data["price_series"].values():
         assert len(series) == n
