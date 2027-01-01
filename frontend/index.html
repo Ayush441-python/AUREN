@@ -1361,6 +1361,7 @@
       attestData: null,
       walletAddress: null
     };
+    let latestLiquidityRequest = 0;
 
     function switchMode(mode) {
       const landing = document.getElementById("landingView");
@@ -1407,6 +1408,9 @@
       state.weights = weights;
       state.portfolioName = name;
       document.getElementById("activePortfolioTitle").textContent = name;
+      if (document.getElementById("tab-liquidity").style.display === "block") {
+        void runLiquidityAnalysis();
+      }
       document.getElementById("engineStatusText").textContent = "Computing Risk Matrix...";
       try {
         const res = await fetch("/risk", {
@@ -1644,13 +1648,26 @@
     }
 
     async function runLiquidityAnalysis() {
+      const requestId = ++latestLiquidityRequest;
+      const table = document.getElementById("liquidityTableContainer");
+      table.textContent = "Loading liquidity metrics...";
       const val = Number(document.getElementById("liqPortfolioValue").value) || 250000;
-      const res = await fetch("/liquidity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ portfolio_value: val, weights: state.weights, adv_participation: 0.1 })
-      });
-      const data = await res.json();
+      let data;
+      try {
+        const res = await fetch("/liquidity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ portfolio_value: val, weights: state.weights, adv_participation: 0.1 })
+        });
+        if (!res.ok) throw new Error("Liquidity request failed");
+        data = await res.json();
+      } catch {
+        if (requestId === latestLiquidityRequest) {
+          table.textContent = "Liquidity metrics unavailable. Select Recalculate Exit Days to retry.";
+        }
+        return;
+      }
+      if (requestId !== latestLiquidityRequest) return;
       let html = `<table class="corr-table" style="text-align:left;"><thead><tr><th>Ticker</th><th>Position Value ($)</th><th>30-Day ADV ($)</th><th>Days to Exit (10% ADV)</th></tr></thead><tbody>`;
       data.assets.forEach(a => {
         html += `<tr style="background:var(--elevated);">
@@ -1661,7 +1678,7 @@
         </tr>`;
       });
       html += `</tbody></table>`;
-      document.getElementById("liquidityTableContainer").innerHTML = html;
+      table.innerHTML = html;
     }
 
     function renderDeterministicBrief() {
