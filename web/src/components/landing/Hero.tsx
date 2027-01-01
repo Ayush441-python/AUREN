@@ -97,7 +97,7 @@ export function Hero() {
                     <span className="font-mono text-3xl font-bold text-primary">18.4%</span>
                   </div>
                   <span className="mt-2 inline-block font-mono text-[0.65rem] text-muted">
-                    Rolling 252d window
+                    Full-history annualized
                   </span>
                 </div>
 
