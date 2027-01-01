@@ -1,6 +1,8 @@
 import pathlib
 import threading
 import time
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -18,6 +20,28 @@ VOL_CACHE = ROOT / "volume.csv"
 TTL_SECONDS = 3600
 _memo: dict = {}
 _lock = threading.Lock()
+
+# Equities quote in New York time, and their session close moves with daylight
+# saving. A fixed 21:00Z stamp was an hour late all summer and three hours late
+# on the early closes below.
+_EQUITY_TZ = ZoneInfo("America/New_York")
+EARLY_CLOSE_SESSIONS = {
+    "2025-07-03",  # Independence Day eve
+    "2025-11-28",  # day after Thanksgiving
+    "2025-12-24",  # Christmas Eve
+    "2026-11-27",  # day after Thanksgiving
+    "2026-12-24",  # Christmas Eve
+}
+
+
+def equity_session_close_utc(day) -> str | None:
+    """The NYSE closing instant for a session date, as an ISO UTC string."""
+    if not hasattr(day, "strftime"):
+        return None
+    iso = day.strftime("%Y-%m-%d")
+    close_hour = 13 if iso in EARLY_CLOSE_SESSIONS else 16
+    local = datetime(day.year, day.month, day.day, close_hour, tzinfo=_EQUITY_TZ)
+    return local.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _download(field: str, tickers: list[str], period: str) -> pd.DataFrame | None:
@@ -89,11 +113,7 @@ def get_latest_prices(tickers: list[str]) -> tuple[dict[str, float], str | None]
     filled = df.ffill()
     last_row = filled.iloc[-1]
     last_date = filled.index[-1]
-    ts = (
-        f"{last_date.strftime('%Y-%m-%d')}T21:00:00Z"
-        if hasattr(last_date, "strftime")
-        else str(last_date)
-    )
+    ts = equity_session_close_utc(last_date) or str(last_date)
     prices: dict[str, float] = {}
     for t in tickers:
         if t in last_row and pd.notna(last_row[t]) and float(last_row[t]) > 0:
