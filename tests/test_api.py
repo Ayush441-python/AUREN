@@ -37,6 +37,7 @@ def test_risk_valid():
     assert "concentration" in data
     assert "volatility" in data
     assert "sector_exposure" in data
+    assert data["asset_sectors"] == {"NVDA": "Semiconductors", "AAPL": "Consumer Technology"}
     assert "stress" in data
 
 def test_risk_invalid_ticker():
